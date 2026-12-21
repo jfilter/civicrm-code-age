@@ -14,7 +14,7 @@ the age mix charts. The URL keeps the month (`#2014-01`).
 
 Two more pages attribute today's code:
 
-- **Releases** (`releases.html`): per release what it brought in and how much of it is still there, newest
+- **Releases** (`releases.html`): per release what it brought in, how much of it is still there and how long it was worked on, newest
   first and paged, with the upcoming release candidate and unreleased `master`; its authors and areas, and who changed or removed
   most lines in it; and the lines brought in and removed per month. `releases.html#6.18` opens a release.
 - **People** (`people.html`): who wrote the code alive today, ranked by lines still there, brought in, changed or
@@ -91,7 +91,8 @@ deletes cached steps it no longer uses, such as the step from the last first of 
   code listed below. Files with third-party licence headers that remain make up about 0.2 % of today's lines.
 - **Releases.** A line belongs to the first release, in version order, whose branch forked from `master` at or
   after the commit that brought the line in. Releases are the tags `X.Y.0` and the monthly `4.7.x`, release
-  branches without such a tag as release candidates `X.Y (rc)`, and before 4.3 the SVN branches `vX.Y`.
+  branches without such a tag as release candidates `X.Y (rc)`, and before 4.3 the SVN branches `vX.Y`. The time a
+  release was worked on runs from the previous branch to its own.
 - **Authors** are the commit authors blame names; a moved or reformatted line keeps its author, a copy keeps
   the author of the original. When blame cannot place the original, the copy counts in the totals but under
   no person, as does the project account `info@civicrm.org` (version bumps, the APIv4 import). On the release and people pages a copy also keeps the year and release of the original; on the
