@@ -182,8 +182,10 @@ label.ctl{min-width:0;max-width:100%}
 label.ctl select{min-width:0;max-width:100%}
 .pager{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 .pager span{font-size:.85rem;color:var(--fg2);font-variant-numeric:tabular-nums}
-/* regressions page */
+/* bugs page */
+.row.plain,.row.plain:hover{background:none;cursor:default}
 .areas .row{grid-template-columns:minmax(0,12rem) minmax(0,1fr) 6rem 5rem 5rem}
+@media(min-width:641px){#why .row,#parts .row{grid-template-columns:minmax(0,16rem) minmax(0,1fr) 6rem 5rem 5rem}}
 .regs table{min-width:760px}
 .regs th:first-child,.regs td:first-child{font-family:inherit}
 .regs th,.regs td{text-align:left;vertical-align:top}

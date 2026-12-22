@@ -20,8 +20,9 @@ Three more pages attribute the code and what broke in it:
 - **People** (`people.html`): who wrote the code alive today, ranked by lines still there, brought in, changed or
   removed, gone or recent; per person the years they were active, their areas down to files and their releases.
   `people.html#Name` opens a person.
-- **Regressions** (`regressions.html`): the regressions reported since March 2018 that were fixed, by the release that brought
-  the cause and by part of the code, each with links to the issue, the causing change and the fix.
+- **Bugs** (`bugs.html`): the regressions reported since March 2018 that were fixed, by the release that brought
+  the cause and by part of the code, each with links to the issue, the causing change and the fix. A second view shows 4.0 to 4.7.
+  Below that, what was wrong with the bugs that never worked, as shares by reason and part of the code.
 
 ## View
 
@@ -109,7 +110,9 @@ deletes cached steps it no longer uses, such as the step from the last first of 
 
 - **Regressions** are the issues labelled "regression" on [lab.civicrm.org](https://lab.civicrm.org/dev/core/-/issues) with a
   merged fix. The causes were searched for automatically in the issues, diffs and history by two independent passes, and a third
-  where they differed; of 69 causes known before, 68 agree. Single entries can be wrong. `docs/regressions.json` comes from a
+  where they differed; of 69 causes known before, 68 agree. Single entries can be wrong.
+  For 4.0 to 4.7 they are fixed bugs from [issues.civicrm.org](https://issues.civicrm.org/jira/browse/CRM) whose text says that it
+  worked before, so the two periods cannot be compared. `docs/bugs.json` comes from a
   separate dataset and is not part of the weekly update.
 
 ## Excluded bundled code
@@ -146,13 +149,13 @@ the largest January 1st snapshot; for comparison, CiviCRM's own code had 280,675
 | `.github/workflows/update.yml` | Weekly run that commits the cache and the data files and rebuilds the page |
 | `ignore-revs.txt` | Mechanical commits skipped by blame, each with date and subject |
 | `mailmap` | Author identities joined by hand, in git's mailmap format |
-| `docs/index.html`, `releases.html`, `people.html`, `regressions.html` | The pages; no build step, no dependencies besides Google Fonts |
+| `docs/index.html`, `releases.html`, `people.html`, `bugs.html` | The pages; no build step, no dependencies besides Google Fonts |
 | `docs/common.js`, `who.js`, `style.css` | Shared helpers, release and author totals, styles |
 | `cache/<key>/` | Blame results per month, so a run only blames new months |
 | `docs/data.json` | Generated: per file and per snapshot, lines per year from 2004 |
 | `docs/history.json` | Generated: per-file counts of every snapshot as changes against the one before |
 | `docs/who.json` | Generated: lines alive and brought in per release, author and year; lines changed or removed per release, author and year |
-| `docs/regressions.json` | Reported regressions with cause, fix and releases, updated by hand |
+| `docs/bugs.json` | Regressions with cause, fix and releases, and shares of the bugs that never worked, updated by hand |
 | `docs/og.png` | Generated: link preview image, the age mix of every snapshot |
 
 ## License
