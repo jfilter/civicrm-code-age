@@ -12,7 +12,7 @@ code line of civicrm-core, including the SVN history back to 2004, and renders t
 The last two show the code on one date: today, or any monthly snapshot picked with the time slider or in
 the age mix charts. The URL keeps the month (`#2014-01`).
 
-Two more pages attribute today's code:
+Three more pages attribute the code and what broke in it:
 
 - **Releases** (`releases.html`): per release what it brought in, how much of it is still there and how long it was worked on, newest
   first and paged, with the upcoming release candidate and unreleased `master`; its authors and areas, and who changed or removed
@@ -20,6 +20,8 @@ Two more pages attribute today's code:
 - **People** (`people.html`): who wrote the code alive today, ranked by lines still there, brought in, changed or
   removed, gone or recent; per person the years they were active, their areas down to files and their releases.
   `people.html#Name` opens a person.
+- **Regressions** (`regressions.html`): the regressions reported since March 2018 that were fixed, by the release that brought
+  the cause and by part of the code, each with links to the issue, the causing change and the fix.
 
 ## View
 
@@ -105,6 +107,11 @@ deletes cached steps it no longer uses, such as the step from the last first of 
   deleted lines in that file (`git log --no-merges -w --numstat`), in proportion to those deletions; where no such
   commit exists, as in a merge's conflict resolution, they count under no person.
 
+- **Regressions** are the issues labelled "regression" on [lab.civicrm.org](https://lab.civicrm.org/dev/core/-/issues) with a
+  merged fix. The causes were searched for automatically in the issues, diffs and history by two independent passes, and a third
+  where they differed; of 69 causes known before, 68 agree. Single entries can be wrong. `docs/regressions.json` comes from a
+  separate dataset and is not part of the weekly update.
+
 ## Excluded bundled code
 
 Third-party libraries and CMS modules that were once checked in. Lines count the analysed file types in
@@ -139,12 +146,13 @@ the largest January 1st snapshot; for comparison, CiviCRM's own code had 280,675
 | `.github/workflows/update.yml` | Weekly run that commits the cache and the data files and rebuilds the page |
 | `ignore-revs.txt` | Mechanical commits skipped by blame, each with date and subject |
 | `mailmap` | Author identities joined by hand, in git's mailmap format |
-| `docs/index.html`, `releases.html`, `people.html` | The pages; no build step, no dependencies besides Google Fonts |
+| `docs/index.html`, `releases.html`, `people.html`, `regressions.html` | The pages; no build step, no dependencies besides Google Fonts |
 | `docs/common.js`, `who.js`, `style.css` | Shared helpers, release and author totals, styles |
 | `cache/<key>/` | Blame results per month, so a run only blames new months |
 | `docs/data.json` | Generated: per file and per snapshot, lines per year from 2004 |
 | `docs/history.json` | Generated: per-file counts of every snapshot as changes against the one before |
 | `docs/who.json` | Generated: lines alive and brought in per release, author and year; lines changed or removed per release, author and year |
+| `docs/regressions.json` | Reported regressions with cause, fix and releases, updated by hand |
 | `docs/og.png` | Generated: link preview image, the age mix of every snapshot |
 
 ## License

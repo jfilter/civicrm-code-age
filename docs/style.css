@@ -20,7 +20,7 @@ p{margin:0;max-width:68ch;color:var(--fg2)}
 .mono{font-family:var(--mono);font-size:.82rem}
 header{display:grid;gap:10px}
 .lede{font-size:1.1rem;line-height:1.6;color:var(--fg)}
-.foot{font-size:.85rem;color:var(--muted)}
+.foot{font-size:.85rem;color:var(--fg2)}
 .foot a{color:inherit}
 section{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -182,3 +182,19 @@ label.ctl{min-width:0;max-width:100%}
 label.ctl select{min-width:0;max-width:100%}
 .pager{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 .pager span{font-size:.85rem;color:var(--fg2);font-variant-numeric:tabular-nums}
+/* regressions page */
+.areas .row{grid-template-columns:minmax(0,12rem) minmax(0,1fr) 6rem 5rem 5rem}
+.regs table{min-width:760px}
+.regs th:first-child,.regs td:first-child{font-family:inherit}
+.regs th,.regs td{text-align:left;vertical-align:top}
+.regs .t{white-space:normal;min-width:20rem}
+.regs .c{min-width:9rem}
+.regs a{color:var(--fg);text-decoration-color:var(--muted);text-underline-offset:2px}
+.regs .a{color:var(--fg2);font-size:.76rem}
+.regs th,#cmp thead th,#h-list~.controls .ctl{color:var(--fg2)}
+.tbl:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+#cmp th:first-child{font-family:inherit}
+#cmp tbody th{font-weight:400;color:var(--fg)}
+input[type="search"]{font:.85rem var(--sans);border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--fg);padding:5px 10px}
+input[type="search"]:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media (max-width:640px){.areas .row{grid-template-columns:minmax(0,1fr) 4rem}}
