@@ -21,7 +21,7 @@ Three more pages attribute the code and what broke in it:
   removed, gone or recent; per person the years they were active, their areas down to files and their releases.
   `people.html#Name` opens a person.
 - **Bugs** (`bugs.html`): the regressions since 4.0 that were fixed, by the release that brought the cause and by part of
-  the code, each with links to the issue, the causing change and the fix. The chart marks where the bug tracker changed in 2018.
+  the code, each with links to the issue, the causing change and the fix. The chart shows the last 24 releases, those since 5.0 or all.
   Below that, what was wrong with the bugs that never worked, as shares by reason and part of the code.
 
 ## View

@@ -26,11 +26,11 @@
 
   <section aria-labelledby="h-rel">
     <h2 id="h-rel">Regressions by the release that brought the cause</h2>
-    <p>One column per release. A release that brings in more code also breaks more, so the second view divides by the lines it brought in. The newest releases are incomplete: half of all regressions were reported more than <span id="days"></span> days after the change. Up to 4.7.0 a release held many months of work, since then about one. Select a column to list its regressions.</p>
-    <div class="controls"><div class="chips" role="group" aria-label="Measure"><button class="chip" data-per="0" aria-pressed="true">Number</button><button class="chip" data-per="1" aria-pressed="false">Per 1,000 lines brought in</button></div></div>
+    <p>One column per release. A release that brings in more code also breaks more, so the second view divides by the lines it brought in. The newest releases are incomplete: half of all regressions were reported more than <span id="days"></span> days after the change. Select a column to list its regressions.</p>
+    <div class="controls"><div class="chips" role="group" aria-label="Releases"><button class="chip" data-range="last" aria-pressed="false">Last 24 releases</button><button class="chip" data-range="new" aria-pressed="true">Since 5.0</button><button class="chip" data-range="all" aria-pressed="false">Since 4.0</button></div><div class="chips" role="group" aria-label="Measure"><button class="chip" data-per="0" aria-pressed="true">Number</button><button class="chip" data-per="1" aria-pressed="false">Per 1,000 lines brought in</button></div></div>
     <div class="legend"><span><i style="background:var(--b1)"></i>Reached a stable release</span><span><i style="background:var(--b4)"></i>Fixed before a stable release, or unknown</span></div>
     <div class="chart" id="rel"></div>
-    <p id="old-note"></p>
+    <p id="old-note" hidden></p>
   </section>
 
   <section aria-labelledby="h-area">
@@ -87,9 +87,9 @@ Promise.all([loadWho(),load]).then(([{R,W},G])=>{
 
   // ---- per release
   const from=R.findIndex(r=>r.name==='5.0'||r.name==='5.0.0');
-  const C=R.filter((r,i)=>r.name!=='master'&&(i>=from||r.name[0]==='4')).map(r=>{const rows=known.filter(x=>x.release===r.name);return {name:r.name,intro:r.intro,n:rows.length,st:rows.filter(x=>x.releases>0).length}});
-  const turnAt=C.findIndex(c=>c.name===R[from].name);
-  let per=false,at=C.length-1,rel='',area='',page=0;
+  const columns=R.filter((r,i)=>r.name!=='master'&&(i>=from||r.name[0]==='4')).map(r=>{const rows=known.filter(x=>x.release===r.name);return {name:r.name,intro:r.intro,n:rows.length,st:rows.filter(x=>x.releases>0).length}});
+  const first=columns.findIndex(c=>c.name===R[from].name),ranges={last:columns.slice(-24),new:columns.slice(first),all:columns};
+  let C=ranges.new,per=false,at=C.length-1,rel='',area='',page=0;
   const val=(c,n)=>per?(c.intro>=1000?1000*n/c.intro:0):n,dec=v=>per?v.toFixed(1):fmt(v);
   function draw(){
     const host=$('#rel');host.innerHTML='';
@@ -100,10 +100,10 @@ Promise.all([loadWho(),load]).then(([{R,W},G])=>{
     C.forEach((c,i)=>{const w=Math.max(1,bw-(bw>4?1:0)),a=val(c,c.st),b=val(c,c.n),min=+c.name.split('.')[1];
       if(a)el('rect',{x:X(i),y:Y(a),width:w,height:Y(0)-Y(a),fill:'var(--b1)'},svg);
       if(b>a)el('rect',{x:X(i),y:Y(b),width:w,height:Y(a)-Y(b),fill:'var(--b4)'},svg);
-      if(i<turnAt?c.name==='4.0'||!narrow&&/^4\.7\.(0|15)$/.test(c.name):min%(narrow?20:10)===0&&!C.slice(i+1,i+5).some(x=>x.name.endsWith('.0')))el('text',{x:X(i)+bw/2,y:H-8,'text-anchor':'middle'},svg).textContent=c.name.replace(' (rc)','').replace(/^4\.7\.0$/,'4.7')});
-    const tx=X(turnAt);el('line',{x1:tx,x2:tx,y1:T,y2:H-B,stroke:'var(--fg2)','stroke-dasharray':'4 3'},svg);
+      if(c.name[0]==='4'?c.name==='4.0'||!narrow&&/^4\.7\.(0|15)$/.test(c.name):min%(C.length<40?5:narrow?20:10)===0&&!C.slice(i+1,i+5).some(x=>x.name.endsWith('.0')))el('text',{x:X(i)+bw/2,y:H-8,'text-anchor':'middle'},svg).textContent=c.name.replace(' (rc)','').replace(/^4\.7\.0$/,'4.7')});
+    const turn=C===columns?first:0,tx=X(turn);if(turn){el('line',{x1:tx,x2:tx,y1:T,y2:H-B,stroke:'var(--fg2)','stroke-dasharray':'4 3'},svg);
     el('text',{x:tx-6,y:T+10,'text-anchor':'end'},svg).textContent=narrow?'old tracker':'old bug tracker';
-    el('text',{x:tx+6,y:T+10},svg).textContent=narrow?'new tracker':'new bug tracker';
+    el('text',{x:tx+6,y:T+10},svg).textContent=narrow?'new tracker':'new bug tracker'}
     const cur=el('rect',{y:H-B+2,height:5,width:Math.max(bw,4),fill:'var(--fg)',visibility:'hidden'},svg);
     const hit=el('rect',{x:L,y:T,width:W2-L-Rm,height:H-B-T,class:'hit',tabindex:0,role:'application','aria-label':'Releases. Left and right arrows move between releases, Enter lists the regressions of the selected one.'},svg);
     const mark=i=>{cur.setAttribute('x',X(i)+bw/2-Math.max(bw,4)/2);cur.setAttribute('visibility','visible')};
@@ -121,7 +121,8 @@ Promise.all([loadWho(),load]).then(([{R,W},G])=>{
     hide();
   }
   document.querySelectorAll('[data-per]').forEach(b=>b.onclick=()=>{per=b.dataset.per==='1';document.querySelectorAll('[data-per]').forEach(x=>x.setAttribute('aria-pressed',x===b));draw()});
-  $('#old-note').textContent=`Do not compare the two sides of the dashed line. In March 2018, just before 5.0, CiviCRM moved to a new bug tracker, where regressions have a label. The ${fmt(before.length)} before that were found by words such as "worked in 4.2" in the ticket, so many are missing.`;
+  document.querySelectorAll('[data-range]').forEach(b=>b.onclick=()=>{C=ranges[b.dataset.range];at=C.length-1;document.querySelectorAll('[data-range]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#old-note').hidden=C!==columns;draw()});
+  $('#old-note').textContent=`Do not compare the two sides of the dashed line. In March 2018, just before 5.0, CiviCRM moved to a new bug tracker, where regressions have a label. The ${fmt(before.length)} before that were found by words such as "worked in 4.2" in the ticket, so many are missing. And up to 4.7.0 a release held many months of work, since then about one.`;
 
   // ---- per area, with the lines alive there today
   // the parts are coarser than on the code age page: a class and its template are one part
