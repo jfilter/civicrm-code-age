@@ -26,16 +26,16 @@
 
   <section aria-labelledby="h-rel">
     <h2 id="h-rel">Regressions by the release that brought the cause</h2>
-    <p>One column per release. A release that brings in more code also breaks more, so the second view divides by the lines it brought in. The newest releases are incomplete: half of all regressions were reported more than <span id="days"></span> days after the change. Select a column to list its regressions.</p>
-    <div class="controls"><div class="chips" role="group" aria-label="Releases"><button class="chip" data-old="0" aria-pressed="true">Since 5.0</button><button class="chip" data-old="1" aria-pressed="false">4.0 to 4.7</button></div><div class="chips" role="group" aria-label="Measure"><button class="chip" data-per="0" aria-pressed="true">Number</button><button class="chip" data-per="1" aria-pressed="false">Per 1,000 lines brought in</button></div></div>
+    <p>One column per release. A release that brings in more code also breaks more, so the second view divides by the lines it brought in. The newest releases are incomplete: half of all regressions were reported more than <span id="days"></span> days after the change. Up to 4.7.0 a release held many months of work, since then about one. Select a column to list its regressions.</p>
+    <div class="controls"><div class="chips" role="group" aria-label="Measure"><button class="chip" data-per="0" aria-pressed="true">Number</button><button class="chip" data-per="1" aria-pressed="false">Per 1,000 lines brought in</button></div></div>
     <div class="legend"><span><i style="background:var(--b1)"></i>Reached a stable release</span><span><i style="background:var(--b4)"></i>Fixed before a stable release, or unknown</span></div>
     <div class="chart" id="rel"></div>
-    <p id="old-note" hidden></p>
+    <p id="old-note"></p>
   </section>
 
   <section aria-labelledby="h-area">
     <h2 id="h-area">Regressions by part of the code</h2>
-    <p>Where the fixes since March 2018 were made, compared with the lines of code there today. Parts with fewer than ten regressions are left out. Select one to list its regressions.</p>
+    <p>Where the fixes since 4.0 were made, compared with the lines of code there today. Parts with fewer than ten regressions are left out. Select one to list its regressions.</p>
     <div id="area"></div>
   </section>
 
@@ -56,7 +56,6 @@
   <section aria-labelledby="h-list">
     <h2 id="h-list" tabindex="-1">All regressions</h2>
     <div class="controls">
-      <label class="ctl">Reported <select id="f-old"><option value="0">since March 2018</option><option value="1">before that</option></select></label>
       <label class="ctl">Search <input type="search" id="q" placeholder="Title or number"></label>
       <label class="ctl">Cause in <select id="f-rel"></select></label>
       <label class="ctl">Code <select id="f-area"></select></label>
@@ -78,18 +77,19 @@
 <script>
 const load=fetch('bugs.json').then(r=>{if(!r.ok)throw new Error(`bugs.json: ${r.status}`);return r.json()});
 Promise.all([loadWho(),load]).then(([{R,W},G])=>{
-  const M=G.meta,rowsOf=x=>x.map(r=>Object.fromEntries(G.fields.map((f,i)=>[f,r[i]]))),all=rowsOf(G.rows),known=all.filter(r=>r.cause),before=rowsOf(G.tickets);
+  const M=G.meta,rowsOf=x=>x.map(r=>Object.fromEntries(G.fields.map((f,i)=>[f,r[i]]))),recent=rowsOf(G.rows),before=rowsOf(G.tickets).map(r=>({...r,old:true}));
+  const all=[...recent,...before].sort((a,b)=>b.reported.localeCompare(a.reported)),known=all.filter(r=>r.cause),traced=recent.filter(r=>r.cause);
   const counted=known.filter(r=>r.releases!==null),stable=counted.filter(r=>r.releases>0);
-  $('#lede').textContent=`${fmt(all.length)} regressions in CiviCRM core were reported and fixed since March 2018. For ${fmt(known.length)} of them the change that caused it is known.`;
-  $('#tiles').innerHTML=[[fmt(all.length),'regressions with a fix'],[pct(known.length,all.length,0),'traced to the change that caused them'],[pct(stable.length,counted.length,0),'of these reached a stable release'],[M.days,'days from the change to the report, median']]
+  $('#lede').textContent=`${fmt(all.length)} regressions in CiviCRM core since 4.0 that were fixed. For ${fmt(known.length)} of them the change that caused it is known.`;
+  $('#tiles').innerHTML=[[fmt(all.length),'regressions with a fix'],[pct(traced.length,recent.length,0),'of those since March 2018 traced to their cause'],[pct(stable.length,counted.length,0),'of all with a cause reached a stable release'],[M.days,'days from the change to the report, median since March 2018']]
     .map(([b,s])=>`<div class="tile"><b>${b}</b><span>${s}</span></div>`).join('');
   $('#days').textContent=M.days;
 
   // ---- per release
   const from=R.findIndex(r=>r.name==='5.0'||r.name==='5.0.0');
-  const columns=(rel,src)=>rel.map(r=>{const rows=src.filter(x=>x.release===r.name);return {name:r.name,intro:r.intro,n:rows.length,st:rows.filter(x=>x.releases>0).length}});
-  const sets=[columns(R.slice(from).filter(r=>r.name!=='master'),known),columns(R.slice(0,from).filter(r=>r.name[0]==='4'),before)];
-  let old=0,C=sets[0],per=false,at=C.length-1,rel='',area='',page=0,listOld=0;
+  const C=R.filter((r,i)=>r.name!=='master'&&(i>=from||r.name[0]==='4')).map(r=>{const rows=known.filter(x=>x.release===r.name);return {name:r.name,intro:r.intro,n:rows.length,st:rows.filter(x=>x.releases>0).length}});
+  const turnAt=C.findIndex(c=>c.name===R[from].name);
+  let per=false,at=C.length-1,rel='',area='',page=0;
   const val=(c,n)=>per?(c.intro>=1000?1000*n/c.intro:0):n,dec=v=>per?v.toFixed(1):fmt(v);
   function draw(){
     const host=$('#rel');host.innerHTML='';
@@ -100,7 +100,10 @@ Promise.all([loadWho(),load]).then(([{R,W},G])=>{
     C.forEach((c,i)=>{const w=Math.max(1,bw-(bw>4?1:0)),a=val(c,c.st),b=val(c,c.n),min=+c.name.split('.')[1];
       if(a)el('rect',{x:X(i),y:Y(a),width:w,height:Y(0)-Y(a),fill:'var(--b1)'},svg);
       if(b>a)el('rect',{x:X(i),y:Y(b),width:w,height:Y(a)-Y(b),fill:'var(--b4)'},svg);
-      if(old?(narrow?c.name==='4.0':!c.name.startsWith('4.7.'))||c.name.split('.')[2]%10===0:min%(narrow?20:10)===0)el('text',{x:X(i)+bw/2,y:H-8,'text-anchor':'middle'},svg).textContent=c.name.replace(' (rc)','').replace(/^4\.7\.0$/,'4.7')});
+      if(i<turnAt?c.name==='4.0'||!narrow&&/^4\.7\.(0|15)$/.test(c.name):min%(narrow?20:10)===0&&!C.slice(i+1,i+5).some(x=>x.name.endsWith('.0')))el('text',{x:X(i)+bw/2,y:H-8,'text-anchor':'middle'},svg).textContent=c.name.replace(' (rc)','').replace(/^4\.7\.0$/,'4.7')});
+    const tx=X(turnAt);el('line',{x1:tx,x2:tx,y1:T,y2:H-B,stroke:'var(--fg2)','stroke-dasharray':'4 3'},svg);
+    el('text',{x:tx-6,y:T+10,'text-anchor':'end'},svg).textContent=narrow?'old tracker':'old bug tracker';
+    el('text',{x:tx+6,y:T+10},svg).textContent=narrow?'new tracker':'new bug tracker';
     const cur=el('rect',{y:H-B+2,height:5,width:Math.max(bw,4),fill:'var(--fg)',visibility:'hidden'},svg);
     const hit=el('rect',{x:L,y:T,width:W2-L-Rm,height:H-B-T,class:'hit',tabindex:0,role:'application','aria-label':'Releases. Left and right arrows move between releases, Enter lists the regressions of the selected one.'},svg);
     const mark=i=>{cur.setAttribute('x',X(i)+bw/2-Math.max(bw,4)/2);cur.setAttribute('visibility','visible')};
@@ -109,17 +112,16 @@ Promise.all([loadWho(),load]).then(([{R,W},G])=>{
     const idx=e=>{const r=svg.getBoundingClientRect();return Math.max(0,Math.min(C.length-1,Math.floor(((e.clientX-r.left)*W2/r.width-L)/bw)))};
     hit.addEventListener('pointermove',e=>show(idx(e),e.clientX,e.clientY));
     hit.addEventListener('pointerleave',hide);hit.addEventListener('blur',hide);
-    hit.addEventListener('click',e=>go(C[idx(e)].name,'',old));
+    hit.addEventListener('click',e=>go(C[idx(e)].name,''));
     const key=()=>{const r=svg.getBoundingClientRect();show(at,r.left+(X(at)+bw/2)*r.width/W2,r.top+30);say(tip.innerText)};
     hit.addEventListener('focus',key);
     hit.addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowLeft:-1,PageUp:-10,PageDown:10}[e.key];
       if(d){e.preventDefault();at=Math.max(0,Math.min(C.length-1,at+d));key()}
-      else if(e.key==='Enter'||e.key===' '){e.preventDefault();go(C[at].name,'',old)}});
+      else if(e.key==='Enter'||e.key===' '){e.preventDefault();go(C[at].name,'')}});
     hide();
   }
   document.querySelectorAll('[data-per]').forEach(b=>b.onclick=()=>{per=b.dataset.per==='1';document.querySelectorAll('[data-per]').forEach(x=>x.setAttribute('aria-pressed',x===b));draw()});
-  document.querySelectorAll('[data-old]').forEach(b=>b.onclick=()=>{old=+b.dataset.old;C=sets[old];at=C.length-1;document.querySelectorAll('[data-old]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#old-note').hidden=!old;draw()});
-  $('#old-note').textContent=`Do not compare this with the releases since 5.0. The old tracker had no reliable label for regressions, so these ${fmt(before.length)} were found by words such as "worked in 4.2" in the ticket. Regressions whose ticket does not say so are missing.`;
+  $('#old-note').textContent=`Do not compare the two sides of the dashed line. In March 2018, just before 5.0, CiviCRM moved to a new bug tracker, where regressions have a label. The ${fmt(before.length)} before that were found by words such as "worked in 4.2" in the ticket, so many are missing.`;
 
   // ---- per area, with the lines alive there today
   // the parts are coarser than on the code age page: a class and its template are one part
@@ -129,7 +131,7 @@ Promise.all([loadWho(),load]).then(([{R,W},G])=>{
   const ranked=topN(areas,areas.size),shown=ranked.filter(([,n])=>n>=10),most=shown[0][1];
   $('#area').innerHTML='<div class="rows areas"><div class="row head" aria-hidden="true"><span>Code</span><span class="bar"></span><span class="n">Regressions</span><span class="n">Lines</span><span class="med">Per 1,000</span></div>'+
     shown.map(([a,n])=>{const l=lines.get(a)||0;return `<button class="row" data-area="${esc(a)}"><span class="name">${esc(a)}</span><span class="bar" aria-hidden="true"><div style="flex:${n/most};background:var(--b2)"></div><div style="flex:${1-n/most}"></div></span><span class="n">${n}</span><span class="n">${l?fmt(l):'–'}</span><span class="med">${l>=1000?(1000*n/l).toFixed(1):'–'}</span></button>`}).join('')+'</div>';
-  $('#area').onclick=e=>{const b=e.target.closest('[data-area]');b&&go('',b.dataset.area,0)};
+  $('#area').onclick=e=>{const b=e.target.closest('[data-area]');b&&go('',b.dataset.area)};
 
   // ---- causing changes against others
   $('#cmp-text').textContent=`${fmt(M.pairs)} pull requests that caused a regression, compared with as many random other ones merged in the same months.`;
@@ -145,25 +147,22 @@ Promise.all([loadWho(),load]).then(([{R,W},G])=>{
 
   // ---- list
   const PER=20,opt=(v,t)=>`<option value="${esc(v)}">${esc(t)}</option>`;
-  const source=()=>listOld?before:all;
   function options(){
-    $('#f-old').value=listOld;
-    $('#f-rel').innerHTML=opt('','any release')+R.map(r=>r.name).filter(n=>source().some(r=>r.release===n)).reverse().map(n=>opt(n,n)).join('');
-    $('#f-area').innerHTML=opt('','all parts')+[...new Set(source().map(r=>r.area).filter(Boolean))].sort().map(a=>opt(a,a)).join('');
+    $('#f-rel').innerHTML=opt('','any release')+R.map(r=>r.name).filter(n=>all.some(r=>r.release===n)).reverse().map(n=>opt(n,n)).join('');
+    $('#f-area').innerHTML=opt('','all parts')+[...new Set(all.map(r=>r.area).filter(Boolean))].sort().map(a=>opt(a,a)).join('');
   }
   const pr=n=>{const svn=String(n).startsWith('svn:'),id=String(n).replace('svn:','');return `<a href="https://github.com/civicrm/civicrm-${svn?'svn':'core'}/${typeof n==='number'?'pull':'commit'}/${id}">${typeof n==='number'?'#'+n:id.slice(0,8)}</a>`};
   const kinds={feature:'feature',refactor:'refactoring',bugfix:'bug fix','regression-fix':'regression fix','security-fix':'security fix',removal:'removal'};
   function list(){
     const q=$('#q').value.trim().toLowerCase().replace(/^(#|crm-)/,'');
-    const hits=source().filter(r=>(!rel||r.release===rel)&&(!area||r.area===area)&&(!q||r.title.toLowerCase().includes(q)||[r.issue,r.fix,r.cause].some(x=>String(x)===q)));
+    const hits=all.filter(r=>(!rel||r.release===rel)&&(!area||r.area===area)&&(!q||r.title.toLowerCase().includes(q)||[r.issue,r.fix,r.cause].some(x=>String(x)===q)));
     const pages=Math.max(1,Math.ceil(hits.length/PER));page=Math.min(page,pages-1);
     $('#list').innerHTML='<thead><tr><th scope="col">Reported</th><th scope="col">Regression</th><th scope="col">Cause</th><th scope="col">First in</th><th scope="col">Fix</th><th scope="col">Fixed in</th></tr></thead><tbody>'+
-      hits.slice(page*PER,page*PER+PER).map(r=>`<tr><td>${r.reported}</td><td class="t"><a href="${listOld?'https://issues.civicrm.org/jira/browse/CRM-':'https://lab.civicrm.org/dev/core/-/issues/'}${r.issue}">${esc(r.title)}</a> <span class="a">${esc(r.area)}</span></td><td class="t c">${r.cause?pr(r.cause)+` <span class="a">${kinds[r.kind]||''}${r.likely?', likely':''}</span>`:'unknown'}</td><td>${r.introduced.split(' ')[0]||'–'}</td><td>${r.fix?pr(r.fix):'–'}</td><td>${r.fixed.split(' ')[0]||'–'}</td></tr>`).join('')+(hits.length?'':'<tr><td colspan="6">No regression matches.</td></tr>')+'</tbody>';
+      hits.slice(page*PER,page*PER+PER).map(r=>`<tr><td>${r.reported}</td><td class="t"><a href="${r.old?'https://issues.civicrm.org/jira/browse/CRM-':'https://lab.civicrm.org/dev/core/-/issues/'}${r.issue}">${esc(r.title)}</a> <span class="a">${esc(r.area)}</span></td><td class="t c">${r.cause?pr(r.cause)+` <span class="a">${kinds[r.kind]||''}${r.likely?', likely':''}</span>`:'unknown'}</td><td>${r.introduced.split(' ')[0]||'–'}</td><td>${r.fix?pr(r.fix):'–'}</td><td>${r.fixed.split(' ')[0]||'–'}</td></tr>`).join('')+(hits.length?'':'<tr><td colspan="6">No regression matches.</td></tr>')+'</tbody>';
     $('#lpage').textContent=`${fmt(hits.length)} regression${hits.length===1?'':'s'} · page ${page+1} of ${pages}`;
     $('#newer').disabled=page===0;$('#older').disabled=page===pages-1;
   }
-  function go(r,a,o){listOld=o;options();rel=r;area=a;page=0;$('#q').value='';$('#f-rel').value=r;$('#f-area').value=a;draw();list();$('#h-list').focus({preventScroll:true});$('#h-list').scrollIntoView({block:'start'})}
-  $('#f-old').onchange=e=>{listOld=+e.target.value;rel=area='';page=0;options();draw();list()};
+  function go(r,a){rel=r;area=a;page=0;$('#q').value='';$('#f-rel').value=r;$('#f-area').value=a;draw();list();$('#h-list').focus({preventScroll:true});$('#h-list').scrollIntoView({block:'start'})}
   $('#f-rel').onchange=e=>{rel=e.target.value;page=0;draw();list()};
   $('#f-area').onchange=e=>{area=e.target.value;page=0;list()};
   $('#q').oninput=()=>{page=0;list()};
@@ -173,10 +172,10 @@ Promise.all([loadWho(),load]).then(([{R,W},G])=>{
   options();draw();list();
   let lastW=0;new ResizeObserver(([e])=>{const w=Math.round(e.contentRect.width);if(w!==lastW){lastW=w;draw()}}).observe($('#rel'));
   $('#method').innerHTML=[
-    `Counted are the issues labelled "regression" on <a href="https://lab.civicrm.org/dev/core/-/issues?label_name[]=regression&state=all">lab.civicrm.org</a> up to ${long(M.last)} that have a merged fix: ${fmt(all.length)} of ${fmt(M.issues)}. What nobody reported or labelled is missing.`,
+    `Counted are the issues labelled "regression" on <a href="https://lab.civicrm.org/dev/core/-/issues?label_name[]=regression&state=all">lab.civicrm.org</a> up to ${long(M.last)} that have a merged fix: ${fmt(recent.length)} of ${fmt(M.issues)}. What nobody reported or labelled is missing.`,
     `The cause is the change that made the fault visible. The causes were searched for automatically in the issue, the discussions, the diffs and the history, by two independent passes and a third where they differed. In 69 cases that were known before, 68 agree. The regressions were not reproduced, and single entries can be wrong; "likely" marks the weaker ones.`,
     `A cause is no verdict on the change or its author: many weaknesses were older and only came to light with it.`,
-    `The release in the chart is the first one from master with the cause, as on the <a href="releases.html">releases page</a>. "First in" in the list can be an earlier point release the change was ported to. A regression reached a stable release when at least one contains the cause but not the fix. ${known.length-known.filter(r=>r.release).length} causes are in no release yet or could not be placed.`,
+    `The release in the chart is the first one from master with the cause, as on the <a href="releases.html">releases page</a>. "First in" in the list can be an earlier point release the change was ported to. A regression reached a stable release when at least one contains the cause but not the fix. ${known.length-known.filter(r=>r.release).length} causes are older than 4.0, in no release yet or could not be placed.`,
     `Before March 2018 the bugs were in <a href="https://issues.civicrm.org/jira/browse/CRM">another tracker</a>. From there come the fixed bugs in 4.0 or later whose text says that it worked before and whose cause was found the same way. Causes from before Git are commits in <a href="https://github.com/civicrm/civicrm-svn">the SVN archive</a>; for them only the release series is known. 3.4 and 4.0 were developed side by side and count as 4.0.`,
     `A part of the code holds a class directory with its templates. Lines are today's, without tests, so parts that shrank or moved look worse than they were.`,
     `The bugs that never worked come from both trackers: fixed bugs that affect 4.0 or later, and issues since 2018 that a commit or pull request names. They were sorted automatically in one pass by title, the start of the text, the fix and the origin of the replaced lines, not by the whole code. In a check of 86 random ones 69 were supported by the code, 12 were plausible and 5 wrong. So only shares are shown. Many belong to new features still in development.`,

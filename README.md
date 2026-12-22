@@ -20,8 +20,8 @@ Three more pages attribute the code and what broke in it:
 - **People** (`people.html`): who wrote the code alive today, ranked by lines still there, brought in, changed or
   removed, gone or recent; per person the years they were active, their areas down to files and their releases.
   `people.html#Name` opens a person.
-- **Bugs** (`bugs.html`): the regressions reported since March 2018 that were fixed, by the release that brought
-  the cause and by part of the code, each with links to the issue, the causing change and the fix. A second view shows 4.0 to 4.7.
+- **Bugs** (`bugs.html`): the regressions since 4.0 that were fixed, by the release that brought the cause and by part of
+  the code, each with links to the issue, the causing change and the fix. The chart marks where the bug tracker changed in 2018.
   Below that, what was wrong with the bugs that never worked, as shares by reason and part of the code.
 
 ## View
