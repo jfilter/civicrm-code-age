@@ -26,6 +26,8 @@ section{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.82rem;color:var(--fg2)}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.legend .exp{background:none;border:1px dashed var(--fg2);box-sizing:border-box}
+.legend .avg{background:var(--fg);height:2px;border-radius:0;vertical-align:4px}
 .legend .q{color:var(--muted)}
 /* svg charts */
 .chart{position:relative;width:100%}
