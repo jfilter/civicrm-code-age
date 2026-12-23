@@ -22,7 +22,7 @@ Three more pages attribute the code and what broke in it:
   `people.html#Name` opens a person.
 - **Bugs** (`bugs.html`): the regressions since 4.0 that were fixed, by the release that brought the cause and by part of
   the code, each with links to the issue, the causing change and the fix. The chart shows the last 24 releases, those since 5.0 or all,
-  as numbers, at the same age, per 100 pull requests or per 1,000 lines.
+  as numbers, per 100 pull requests or per 1,000 lines.
   Below that, what was wrong with the bugs that never worked, as shares by reason and part of the code.
 
 ## View

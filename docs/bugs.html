@@ -27,7 +27,7 @@
   <section aria-labelledby="h-rel">
     <h2 id="h-rel">Regressions by the release that brought the cause</h2>
     <p>One column per release. A release that brings in more code also breaks more, so two views divide by the pull requests merged for it or the lines it brought in. <span id="young"></span> Select a column to list its regressions.</p>
-    <div class="controls"><div class="chips" role="group" aria-label="Releases"><button class="chip" data-range="last" aria-pressed="false">Last 24 releases</button><button class="chip" data-range="new" aria-pressed="true">Since 5.0</button><button class="chip" data-range="all" aria-pressed="false">Since 4.0</button></div><div class="chips" role="group" aria-label="Measure"><button class="chip" data-per="n" aria-pressed="true">Number</button><button class="chip" data-per="early" aria-pressed="false">At the same age</button><button class="chip" data-per="pr" aria-pressed="false">Per 100 pull requests</button><button class="chip" data-per="lines" aria-pressed="false">Per 1,000 lines brought in</button></div></div>
+    <div class="controls"><div class="chips" role="group" aria-label="Releases"><button class="chip" data-range="last" aria-pressed="false">Last 24 releases</button><button class="chip" data-range="new" aria-pressed="true">Since 5.0</button><button class="chip" data-range="all" aria-pressed="false">Since 4.0</button></div><div class="chips" role="group" aria-label="Measure"><button class="chip" data-per="n" aria-pressed="true">Number</button><button class="chip" data-per="pr" aria-pressed="false">Per 100 pull requests</button><button class="chip" data-per="lines" aria-pressed="false">Per 1,000 lines brought in</button></div></div>
     <div class="legend"><span><i style="background:var(--b1)"></i>Reached a stable release</span><span><i style="background:var(--b4)"></i>Fixed before a stable release, or unknown</span></div>
     <div class="chart" id="rel"></div>
     <p id="per-note" hidden></p>
@@ -87,14 +87,14 @@ Promise.all([loadWho(),load]).then(([{R,W},G])=>{
 
   // ---- per release
   const from=R.findIndex(r=>r.name==='5.0'||r.name==='5.0.0');
-  const since=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5),newest=R.filter(r=>r.released&&r.released<=M.asof).pop(),age=since(newest.released,M.asof);
+  const since=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5);
   const grown=traced.flatMap(r=>{const x=R.find(y=>y.name===r.release);return x&&x.released&&since(x.released,M.asof)>365?[since(x.released,r.reported)]:[]}),by=d=>pct(grown.filter(x=>x<=d).length,grown.length,0);
-  $('#young').textContent=`The newest releases look better than they are, because reports keep coming in for months: of the regressions in releases older than a year, ${by(30)} were reported by 30 days after the release and ${by(180)} by 180. "At the same age" counts for every release only what was reported and fixed by ${age} days after it came out, the age of ${newest.name} in this data.`;
-  const columns=R.filter((r,i)=>r.name!=='master'&&(i>=from||r.name[0]==='4')).map(r=>{const rows=known.filter(x=>x.release===r.name),early=r.released?rows.filter(x=>since(r.released,x.reported)<=age&&since(r.released,x.merged)<=age):[],st=x=>x.filter(y=>y.releases>0).length;
-    return {name:r.name,intro:r.intro,prs:M.merges[r.name]||0,released:r.released,n:rows.length,st:st(rows),en:early.length,est:st(early)}});
+  $('#young').textContent=`The newest releases look better than they are, because reports keep coming in for months: of the regressions in releases older than a year, ${by(30)} were reported by 30 days after the release and ${by(180)} by 180.`;
+  const columns=R.filter((r,i)=>r.name!=='master'&&(i>=from||r.name[0]==='4')).map(r=>{const rows=known.filter(x=>x.release===r.name);
+    return {name:r.name,intro:r.intro,prs:M.merges[r.name.replace(' (rc)','')]||0,n:rows.length,st:rows.filter(x=>x.releases>0).length}});
   const first=columns.findIndex(c=>c.name===R[from].name),ranges={last:columns.slice(-24),new:columns.slice(first),all:columns};
   let C=ranges.new,per='n',at=C.length-1,rel='',area='',page=0;
-  const rate={pr:(c,n)=>c.prs?100*n/c.prs:0,lines:(c,n)=>c.intro>=1000?1000*n/c.intro:0},val=(c,k)=>per==='early'?c['e'+k]:rate[per]?rate[per](c,c[k]):c[k];
+  const rate={pr:(c,n)=>c.prs?100*n/c.prs:0,lines:(c,n)=>c.intro>=1000?1000*n/c.intro:0},val=(c,k)=>rate[per]?rate[per](c,c[k]):c[k];
   function draw(){
     const host=$('#rel');host.innerHTML='';
     const W2=Math.max(300,host.clientWidth),narrow=W2<600,H=narrow?220:280,L=36,Rm=8,T=10,B=28;
@@ -111,7 +111,7 @@ Promise.all([loadWho(),load]).then(([{R,W},G])=>{
     const cur=el('rect',{y:H-B+2,height:5,width:Math.max(bw,4),fill:'var(--fg)',visibility:'hidden'},svg);
     const hit=el('rect',{x:L,y:T,width:W2-L-Rm,height:H-B-T,class:'hit',tabindex:0,role:'application','aria-label':'Releases. Left and right arrows move between releases, Enter lists the regressions of the selected one.'},svg);
     const mark=i=>{cur.setAttribute('x',X(i)+bw/2-Math.max(bw,4)/2);cur.setAttribute('visibility','visible')};
-    const show=(i,cx,cy)=>{at=i;const c=C[i];mark(i);showTip(`<b>CiviCRM ${c.name}</b><div class="r"><span>Regressions</span><span>${c.n}</span></div><div class="r"><span>Reached a stable release</span><span>${c.st}</span></div>${c.released&&c.prs?`<div class="r"><span>Fixed by ${age} days after release</span><span>${c.en}</span></div>`:''}${c.prs?`<div class="r"><span>Pull requests merged</span><span>${fmt(c.prs)}</span></div><div class="r"><span>Per 100 pull requests</span><span>${(100*c.n/c.prs).toFixed(1)}</span></div>`:''}<div class="r"><span>Lines brought in</span><span>${fmt(c.intro)}</span></div><div class="r"><span>Per 1,000 lines</span><span>${c.intro>=1000?(1000*c.n/c.intro).toFixed(1):'–'}</span></div>`,cx,cy)};
+    const show=(i,cx,cy)=>{at=i;const c=C[i];mark(i);showTip(`<b>CiviCRM ${c.name}</b><div class="r"><span>Regressions</span><span>${c.n}</span></div><div class="r"><span>Reached a stable release</span><span>${c.st}</span></div>${c.prs?`<div class="r"><span>Pull requests merged</span><span>${fmt(c.prs)}</span></div><div class="r"><span>Per 100 pull requests</span><span>${(100*c.n/c.prs).toFixed(1)}</span></div>`:''}<div class="r"><span>Lines brought in</span><span>${fmt(c.intro)}</span></div><div class="r"><span>Per 1,000 lines</span><span>${c.intro>=1000?(1000*c.n/c.intro).toFixed(1):'–'}</span></div>`,cx,cy)};
     const hide=()=>{const i=C.findIndex(c=>c.name===rel);i<0?cur.setAttribute('visibility','hidden'):mark(i);tip.hidden=true};
     const idx=e=>{const r=svg.getBoundingClientRect();return Math.max(0,Math.min(C.length-1,Math.floor(((e.clientX-r.left)*W2/r.width-L)/bw)))};
     hit.addEventListener('pointermove',e=>show(idx(e),e.clientX,e.clientY));
@@ -125,9 +125,8 @@ Promise.all([loadWho(),load]).then(([{R,W},G])=>{
     hide();
   }
   document.querySelectorAll('[data-per]').forEach(b=>b.onclick=()=>{per=b.dataset.per;document.querySelectorAll('[data-per]').forEach(x=>x.setAttribute('aria-pressed',x===b));
-    // release dates and pull requests are complete since 5.0 only
-    const late=per==='early'||per==='pr';$('[data-range=all]').disabled=late;$('#per-note').hidden=!late;if(late&&C===ranges.all)$('[data-range=new]').click();else draw()});
-  $('#per-note').textContent='This view starts with 5.0.';
+    const late=per==='pr';$('[data-range=all]').disabled=late;$('#per-note').hidden=!late;if(late&&C===ranges.all)$('[data-range=new]').click();else draw()});
+  $('#per-note').textContent='Pull requests are counted since 5.0.';
   document.querySelectorAll('[data-range]').forEach(b=>b.onclick=()=>{C=ranges[b.dataset.range];at=C.length-1;document.querySelectorAll('[data-range]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#old-note').hidden=C!==columns;draw()});
   $('#old-note').textContent=`Do not compare the two sides of the dashed line. In March 2018, just before 5.0, CiviCRM moved to a new bug tracker, where regressions have a label. The ${fmt(before.length)} before that were found by words such as "worked in 4.2" in the ticket, so many are missing. And up to 4.7.0 a release held many months of work, since then about one.`;
 
