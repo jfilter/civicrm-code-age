@@ -99,6 +99,7 @@ details{background:var(--panel);border:1px solid var(--line);border-radius:10px;
 summary{cursor:pointer;font-weight:600}
 details ul{margin:10px 0 0;padding-left:18px;color:var(--fg2);display:grid;gap:6px;max-width:75ch}
 details li{font-size:.88rem}
+details>p,details>.tbl{margin:12px 0 0}
 @media (max-width:640px){
   .row{grid-template-columns:minmax(0,1fr) 3.2rem;row-gap:4px}
   .row .bar{grid-column:1/-1;grid-row:2}

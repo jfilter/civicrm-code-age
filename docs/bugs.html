@@ -32,6 +32,13 @@
     <div class="chart" id="rel"></div>
     <p id="per-note" hidden></p>
     <p id="old-note" hidden></p>
+    <details>
+      <summary>How the expected number and the average are made</summary>
+      <p id="how-exp"></p>
+      <div class="tbl" tabindex="0" role="region" aria-label="Expected regressions of the newest releases"><table id="how-table"></table></div>
+      <p id="how-avg"></p>
+      <p id="how-limits"></p>
+    </details>
   </section>
 
   <section aria-labelledby="h-area">
@@ -89,16 +96,21 @@ Promise.all([loadWho(),load]).then(([{R,W},G])=>{
   const from=R.findIndex(r=>r.name==='5.0'||r.name==='5.0.0');
   const YEAR=365,SPAN=6,since=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5);
   const grown=traced.flatMap(r=>{const x=R.find(y=>y.name===r.release);return x&&x.released&&since(x.released,M.asof)>365?[since(x.released,r.reported)]:[]}),by=d=>pct(grown.filter(x=>x<=d).length,grown.length,0);
-  $('#young').textContent=`The newest releases look better than they are, because reports keep coming in for months: of the regressions in releases older than a year, ${by(30)} were reported by 30 days after the release and ${by(180)} by 180. The dashed boxes show how many to expect in the first year at that pace, the line the average of ${SPAN} releases.`;
+  $('#young').textContent=`The newest releases look better than they are, because reports keep coming in for months: of the regressions in releases older than a year, ${by(30)} were reported by 30 days after the release and ${by(180)} by 180. The dashed boxes estimate how many are still to come in the first year, the line is the average of ${SPAN} releases; how both are made is explained below the chart.`;
   const numbered=r=>R.indexOf(r)>=from;
   const columns=R.filter((r,i)=>r.name!=='master'&&(i>=from||r.name[0]==='4')).map(r=>{const rows=known.filter(x=>x.release===r.name);
     return {name:r.name,intro:r.intro,prs:M.merges[r.name.replace(' (rc)','')]||0,n:rows.length,st:rows.filter(x=>x.releases>0).length,age:r.released&&numbered(r)?since(r.released,M.asof):null,lags:r.released?rows.map(x=>since(r.released,x.reported)):[]}});
   // outlook: known regressions divided by the share the last 24 releases older than a year had at that age
   const pool=columns.filter(c=>c.age>=YEAR).slice(-24).flatMap(c=>c.lags).filter(d=>d<=YEAR);
-  for(const c of columns){const share=pool.filter(d=>d<=c.age).length/pool.length;c.open=c.age!==null&&c.age<YEAR;c.exp=c.open?c.n/share:c.n}
+  for(const c of columns){const share=pool.filter(d=>d<=c.age).length/pool.length;c.share=share;c.open=c.age!==null&&c.age<YEAR;c.exp=c.open?c.n/share:c.n}
   // average of the last SPAN releases, since 5.0; for a rate the sums are divided
   const aged=columns.filter(c=>c.age!==null);
   aged.forEach((c,i)=>{const w=aged.slice(i-SPAN+1,i+1);c.avg=i<SPAN-1?null:{exp:sum(w.map(x=>x.exp))/SPAN,prs:sum(w.map(x=>x.prs))/SPAN,intro:sum(w.map(x=>x.intro))/SPAN,open:w.some(x=>Math.round(x.exp)>x.n)}});
+  const newest=aged.slice(-4).reverse().filter(c=>c.open),e=newest[0];
+  $('#how-exp').textContent=`Regressions are reported over months, so a new release starts with few. The last 24 releases that are older than a year show how fast the reports came in: which share of the first year's regressions was known after so many days. The known number of a young release divided by that share is the expected number for its first year.`+(e?` For ${e.name}: ${e.n} known after ${e.age} days, when usually ${pct(e.share,1,0)} are known, makes about ${Math.round(e.exp)}. The dashed box is the part still to come; it shrinks as the release gets older and is gone after a year.`:'');
+  $('#how-table').innerHTML='<thead><tr><th scope="col">Release</th><th scope="col">Days since release</th><th scope="col">Known</th><th scope="col">Usually known by then</th><th scope="col">Expected</th></tr></thead><tbody>'+newest.map(c=>`<tr><th scope="row">${esc(c.name)}</th><td>${c.age}</td><td>${c.n}</td><td>${pct(c.share,1,0)}</td><td>about ${Math.round(c.exp)}</td></tr>`).join('')+'</tbody>';
+  $('#how-avg').textContent=`The line is the average of a release and the five before it, about half a year. Young releases count with their expected number, otherwise the line would always drop at the end; it is dashed where that makes a difference. In the views per pull request and per line, the regressions of the six releases are divided by all their pull requests or lines.`;
+  $('#how-limits').textContent=`This is an estimate. Tried on 57 past releases, it was off by 2.8 regressions on average 15 days after the release and by 1.6 after 50 days; the known number alone was too low by 5.0 and 2.9. It assumes that faults are reported as fast as before, and it leaves out what is reported after the first year, about ${pct(grown.filter(x=>x>YEAR).length,grown.length,0)} of all. A release candidate has no outlook.`;
   const first=columns.findIndex(c=>c.name===R[from].name),ranges={last:columns.slice(-24),new:columns.slice(first),all:columns};
   let C=ranges.new,per='n',at=C.length-1,rel='',area='',page=0;
   const rate={pr:(c,n)=>c.prs?100*n/c.prs:0,lines:(c,n)=>c.intro>=1000?1000*n/c.intro:0},val=(c,k)=>rate[per]?rate[per](c,c[k]):c[k];
@@ -195,7 +207,6 @@ Promise.all([loadWho(),load]).then(([{R,W},G])=>{
     `The release in the chart is the first one from master with the cause, as on the <a href="releases.html">releases page</a>. "First in" in the list can be an earlier point release the change was ported to. A regression reached a stable release when at least one contains the cause but not the fix. ${known.length-known.filter(r=>r.release).length} causes are older than 4.0, in no release yet or could not be placed.`,
     `Before March 2018 the bugs were in <a href="https://issues.civicrm.org/jira/browse/CRM">another tracker</a>. From there come the fixed bugs in 4.0 or later whose text says that it worked before and whose cause was found the same way. Causes from before Git are commits in <a href="https://github.com/civicrm/civicrm-svn">the SVN archive</a>; for them only the release series is known. 3.4 and 4.0 were developed side by side and count as 4.0.`,
     `From the report to the merged fix it took ${M.fix.merged[0]} days in the median, and at most ${M.fix.merged[1]} for three quarters. Where the fault was in a stable release, the first release with the fix came ${M.fix.shipped[0]} days after the report in the median, and within ${M.fix.shipped[1]} for three quarters. Issues without a merged fix are not in these figures.`,
-    `The outlook divides the known regressions by the share that the last 24 releases older than a year had at the same age. Tried on 57 past releases, it was off by 2.8 regressions on average 15 days after the release and by 1.6 after 50 days; without it the number was too low by 5.0 and 2.9. It assumes that faults are reported as fast as before. The average covers each release and the five before it, with the expected numbers; it is dashed where they matter.`,
     `Pull requests are those merged into master between the branch of the previous release and its own. They differ in size, and many pull requests change no shipped code.`,
     `A part of the code holds a class directory with its templates. Lines are today's, without tests, so parts that shrank or moved look worse than they were.`,
     `The bugs that never worked come from both trackers: fixed bugs that affect 4.0 or later, and issues since 2018 that a commit or pull request names. They were sorted automatically in one pass by title, the start of the text, the fix and the origin of the replaced lines, not by the whole code. In a check of 86 random ones 69 were supported by the code, 12 were plausible and 5 wrong. So only shares are shown. Many belong to new features still in development.`,
