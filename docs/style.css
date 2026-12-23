@@ -62,7 +62,7 @@ button:focus-visible,select:focus-visible,.col:focus-visible{outline:2px solid v
 .timebar input{flex:1 1 220px;min-width:0;accent-color:var(--b2)}
 .timebar output{font:600 .95rem var(--sans);font-variant-numeric:tabular-nums;min-width:10em}
 .timebar .btns{display:flex;gap:6px}
-.toggle:disabled,.timebar input:disabled{opacity:.6;cursor:default}
+.toggle:disabled,.chip:disabled,.timebar input:disabled{opacity:.6;cursor:default}
 .chart .sel{stroke:var(--fg);stroke-width:2}
 label.ctl{font-size:.8rem;color:var(--muted);display:flex;gap:6px;align-items:center}
 /* area rows */
