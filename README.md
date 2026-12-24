@@ -115,8 +115,9 @@ deletes cached steps it no longer uses, such as the step from the last first of 
   where they differed; of 69 causes known before, 68 agree. Single entries can be wrong.
   For 4.0 to 4.7 they are fixed bugs from [issues.civicrm.org](https://issues.civicrm.org/jira/browse/CRM) whose text says that it
   worked before, so the two periods cannot be compared. Regressions from security releases are also searched for in the pull
-  requests that fixed them, because many have no labelled issue. Those without one count only in the table of security releases. `docs/bugs.json` comes from a
-  separate dataset and is not part of the daily update.
+  requests that fixed them, because many have no labelled issue. Those without one count only in the table of security releases.
+  The bugs page is manual work: the maintainer updates the separate dataset behind `docs/bugs.json` by hand from time to time.
+  It is not part of the daily update.
 
 ## Excluded bundled code
 

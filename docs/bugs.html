@@ -20,6 +20,7 @@
     <nav class="pages" aria-label="Pages"><a href="./">Code age</a><a href="releases.html">Releases</a><a href="people.html">People</a><a href="bugs.html" aria-current="page">Bugs</a></nav>
     <h1>Where did CiviCRM break?</h1>
     <p class="lede" id="lede">Reported regressions in CiviCRM core, traced to the change that caused them.</p>
+    <p>I update this page by hand from time to time, unlike the others, which are updated automatically every day.<span id="upto"></span></p>
   </header>
 
   <div class="tiles" id="tiles"></div>
@@ -103,6 +104,7 @@ Promise.all([loadWho(),load]).then(([{R,W},G])=>{
   const from=R.findIndex(r=>r.name==='5.0'||r.name==='5.0.0');
   const YEAR=365,SPAN=6,since=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5);
   const grown=traced.flatMap(r=>{const x=R.find(y=>y.name===r.release);return x&&!r.security&&x.released&&since(x.released,M.asof)>365?[since(x.released,r.reported)]:[]}),by=d=>pct(grown.filter(x=>x<=d).length,grown.length,0);
+  $('#upto').textContent=` The data goes up to ${long(M.asof)}.`;
   $('#young').textContent=`The newest releases look better than they are, because reports keep coming in for months: of the regressions in releases older than a year, ${by(30)} were reported by 30 days after the release and ${by(180)} by 180. The dashed boxes estimate how many are still to come in the first year, the line is the average of ${SPAN} releases; how both are made is explained below the chart.`;
   const numbered=r=>R.indexOf(r)>=from;
   const columns=R.filter((r,i)=>r.name!=='master'&&(i>=from||r.name[0]==='4')).map(r=>{const every=known.filter(x=>x.release===r.name),rows=every.filter(x=>!x.security);
