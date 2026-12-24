@@ -28,7 +28,7 @@
     <h2 id="h-rel">Regressions by the release that brought the cause</h2>
     <p>One column per release. A release that brings in more code also breaks more, so two views divide by the pull requests merged for it or the lines it brought in. <span id="young"></span> Select a column to list its regressions.</p>
     <div class="controls"><div class="chips" role="group" aria-label="Releases"><button class="chip" data-range="last" aria-pressed="false">Last 24 releases</button><button class="chip" data-range="new" aria-pressed="true">Since 5.0</button><button class="chip" data-range="all" aria-pressed="false">Since 4.0</button></div><div class="chips" role="group" aria-label="Measure"><button class="chip" data-per="n" aria-pressed="true">Number</button><button class="chip" data-per="pr" aria-pressed="false">Per 100 pull requests</button><button class="chip" data-per="lines" aria-pressed="false">Per 1,000 lines brought in</button></div></div>
-    <div class="legend"><span><i style="background:var(--b1)"></i>Reached a stable release</span><span><i style="background:var(--b4)"></i>Fixed before a stable release, or unknown</span><span><i class="exp"></i>Expected</span><span><i class="avg"></i>Average of 6 releases</span></div>
+    <div class="legend"><span><i style="background:var(--b1)"></i>Reached a stable release</span><span><i style="background:var(--b4)"></i>Fixed before a stable release, or unknown</span><span id="leg-sec"><i style="background:var(--sec)"></i>From a security release</span><span><i class="exp"></i>Expected</span><span><i class="avg"></i>Average of 6 releases</span></div>
     <div class="chart" id="rel"></div>
     <p id="per-note" hidden></p>
     <p id="old-note" hidden></p>
@@ -39,6 +39,13 @@
       <p id="how-avg"></p>
       <p id="how-limits"></p>
     </details>
+  </section>
+
+  <section aria-labelledby="h-sec">
+    <h2 id="h-sec">Regressions from security releases</h2>
+    <p id="sec-text"></p>
+    <div class="tbl" tabindex="0" role="region" aria-label="Security releases"><table id="sec"></table></div>
+    <p id="sec-note"></p>
   </section>
 
   <section aria-labelledby="h-area">
@@ -85,7 +92,7 @@
 <script>
 const load=fetch('bugs.json').then(r=>{if(!r.ok)throw new Error(`bugs.json: ${r.status}`);return r.json()});
 Promise.all([loadWho(),load]).then(([{R,W},G])=>{
-  const M=G.meta,rowsOf=x=>x.map(r=>Object.fromEntries(G.fields.map((f,i)=>[f,r[i]]))),recent=rowsOf(G.rows),before=rowsOf(G.tickets).map(r=>({...r,old:true}));
+  const M=G.meta,rowsOf=x=>x.map(r=>Object.fromEntries(G.fields.map((f,i)=>[f,r[i]]))),recent=rowsOf(G.rows),quiet=rowsOf(G.security.rows).map(r=>({...r,quiet:true})),before=rowsOf(G.tickets).map(r=>({...r,old:true}));
   const all=[...recent,...before].sort((a,b)=>b.reported.localeCompare(a.reported)),known=all.filter(r=>r.cause),traced=recent.filter(r=>r.cause);
   const counted=known.filter(r=>r.releases!==null),stable=counted.filter(r=>r.releases>0);
   $('#lede').textContent=`${fmt(all.length)} regressions in CiviCRM core since 4.0 that were fixed. For ${fmt(known.length)} of them the change that caused it is known.`;
@@ -95,45 +102,46 @@ Promise.all([loadWho(),load]).then(([{R,W},G])=>{
   // ---- per release
   const from=R.findIndex(r=>r.name==='5.0'||r.name==='5.0.0');
   const YEAR=365,SPAN=6,since=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5);
-  const grown=traced.flatMap(r=>{const x=R.find(y=>y.name===r.release);return x&&x.released&&since(x.released,M.asof)>365?[since(x.released,r.reported)]:[]}),by=d=>pct(grown.filter(x=>x<=d).length,grown.length,0);
+  const grown=traced.flatMap(r=>{const x=R.find(y=>y.name===r.release);return x&&!r.security&&x.released&&since(x.released,M.asof)>365?[since(x.released,r.reported)]:[]}),by=d=>pct(grown.filter(x=>x<=d).length,grown.length,0);
   $('#young').textContent=`The newest releases look better than they are, because reports keep coming in for months: of the regressions in releases older than a year, ${by(30)} were reported by 30 days after the release and ${by(180)} by 180. The dashed boxes estimate how many are still to come in the first year, the line is the average of ${SPAN} releases; how both are made is explained below the chart.`;
   const numbered=r=>R.indexOf(r)>=from;
-  const columns=R.filter((r,i)=>r.name!=='master'&&(i>=from||r.name[0]==='4')).map(r=>{const rows=known.filter(x=>x.release===r.name);
-    return {name:r.name,intro:r.intro,prs:M.merges[r.name.replace(' (rc)','')]||0,n:rows.length,st:rows.filter(x=>x.releases>0).length,age:r.released&&numbered(r)?since(r.released,M.asof):null,lags:r.released?rows.map(x=>since(r.released,x.reported)):[]}});
+  const columns=R.filter((r,i)=>r.name!=='master'&&(i>=from||r.name[0]==='4')).map(r=>{const every=known.filter(x=>x.release===r.name),rows=every.filter(x=>!x.security);
+    return {name:r.name,intro:r.intro,prs:M.merges[r.name.replace(' (rc)','')]||0,n:rows.length,sec:every.length-rows.length,reached:every.filter(x=>x.releases>0).length,st:rows.filter(x=>x.releases>0).length,age:r.released&&numbered(r)?since(r.released,M.asof):null,lags:r.released?rows.map(x=>since(r.released,x.reported)):[]}});
   // outlook: known regressions divided by the share the last 24 releases older than a year had at that age
   const pool=columns.filter(c=>c.age>=YEAR).slice(-24).flatMap(c=>c.lags).filter(d=>d<=YEAR);
-  for(const c of columns){const share=pool.filter(d=>d<=c.age).length/pool.length;c.share=share;c.open=c.age!==null&&c.age<YEAR;c.exp=c.open?c.n/share:c.n}
+  for(const c of columns){const share=pool.filter(d=>d<=c.age).length/pool.length;c.share=share;c.open=c.age!==null&&c.age<YEAR;c.exp=c.open?c.n/share:c.n;c.all=c.exp+c.sec}
   // average of the last SPAN releases, since 5.0; for a rate the sums are divided
   const aged=columns.filter(c=>c.age!==null);
-  aged.forEach((c,i)=>{const w=aged.slice(i-SPAN+1,i+1);c.avg=i<SPAN-1?null:{exp:sum(w.map(x=>x.exp))/SPAN,prs:sum(w.map(x=>x.prs))/SPAN,intro:sum(w.map(x=>x.intro))/SPAN,open:w.some(x=>Math.round(x.exp)>x.n)}});
+  aged.forEach((c,i)=>{const w=aged.slice(i-SPAN+1,i+1);c.avg=i<SPAN-1?null:{exp:sum(w.map(x=>x.exp))/SPAN,all:sum(w.map(x=>x.all))/SPAN,prs:sum(w.map(x=>x.prs))/SPAN,intro:sum(w.map(x=>x.intro))/SPAN,open:w.some(x=>Math.round(x.exp)>x.n)}});
   const newest=aged.slice(-4).reverse().filter(c=>c.open),e=newest[0];
-  $('#how-exp').textContent=`Regressions are reported over months, so a new release starts with few. The last 24 releases that are older than a year show how fast the reports came in: which share of the first year's regressions was known after so many days. The known number of a young release divided by that share is the expected number for its first year.`+(e?` For ${e.name}: ${e.n} known after ${e.age} days, when usually ${pct(e.share,1,0)} are known, makes about ${Math.round(e.exp)}. The dashed box is the part still to come; it shrinks as the release gets older and is gone after a year.`:'');
+  $('#how-exp').textContent=`Regressions are reported over months, so a new release starts with few. The last 24 releases that are older than a year show how fast the reports came in: which share of the first year's regressions was known after so many days. The known number of a young release divided by that share is the expected number for its first year.`+(e?` For ${e.name}: ${e.n} known after ${e.age} days, when usually ${pct(e.share,1,0)} are known, makes about ${Math.round(e.exp)}. The dashed box is the part still to come; it shrinks as the release gets older and is gone after a year.`:'')+' Regressions from security releases are not part of this, because they do not follow the date of the release; the chart adds them to the known number.';
   $('#how-table').innerHTML='<thead><tr><th scope="col">Release</th><th scope="col">Days since release</th><th scope="col">Known</th><th scope="col">Usually known by then</th><th scope="col">Expected</th></tr></thead><tbody>'+newest.map(c=>`<tr><th scope="row">${esc(c.name)}</th><td>${c.age}</td><td>${c.n}</td><td>${pct(c.share,1,0)}</td><td>about ${Math.round(c.exp)}</td></tr>`).join('')+'</tbody>';
-  $('#how-avg').textContent=`The line is the average of a release and the five before it, about half a year. Young releases count with their expected number, otherwise the line would always drop at the end; it is dashed where that makes a difference. In the views per pull request and per line, the regressions of the six releases are divided by all their pull requests or lines.`;
-  $('#how-limits').textContent=`This is an estimate. Tried on 57 past releases, it was off by 2.8 regressions on average 15 days after the release and by 1.6 after 50 days; the known number alone was too low by 5.0 and 2.9. It assumes that faults are reported as fast as before, and it leaves out what is reported after the first year, about ${pct(grown.filter(x=>x>YEAR).length,grown.length,0)} of all. A release candidate has no outlook.`;
+  $('#how-avg').textContent=`The line is the average of a release and the five before it, about half a year. Young releases count with their expected number, otherwise the line would always drop at the end; it is dashed where that makes a difference. In the views per pull request and per line, the regressions of the six releases are divided by all their pull requests or lines, without those from security releases.`;
+  $('#how-limits').textContent=`This is an estimate. Tried on 58 past releases, it was off by 2.7 regressions on average 15 days after the release and by 1.6 after 50 days; the known number alone was too low by 4.9 and 2.8. It assumes that faults are reported as fast as before, and it leaves out what is reported after the first year, about ${pct(grown.filter(x=>x>YEAR).length,grown.length,0)} of all. A release candidate has no outlook.`;
   const first=columns.findIndex(c=>c.name===R[from].name),ranges={last:columns.slice(-24),new:columns.slice(first),all:columns};
   let C=ranges.new,per='n',at=C.length-1,rel='',area='',page=0;
-  const rate={pr:(c,n)=>c.prs?100*n/c.prs:0,lines:(c,n)=>c.intro>=1000?1000*n/c.intro:0},val=(c,k)=>rate[per]?rate[per](c,c[k]):c[k];
+  const rate={pr:(c,n)=>c.prs?100*n/c.prs:0,lines:(c,n)=>c.intro>=1000?1000*n/c.intro:0},val=(c,k)=>rate[per]?rate[per](c,c[k]):c[k],top=c=>rate[per]?val(c,'exp'):c.all;
   function draw(){
     const host=$('#rel');host.innerHTML='';
     const W2=Math.max(300,host.clientWidth),narrow=W2<600,H=narrow?220:280,L=36,Rm=8,T=10,B=28;
     const svg=el('svg',{viewBox:`0 0 ${W2} ${H}`,role:'img','aria-label':'Column chart: regressions per release that brought the cause'},host);
-    const [st,tp]=niceAxis(Math.max(...C.map(c=>val(c,'exp'))),3,5),bw=(W2-L-Rm)/C.length,X=i=>L+i*bw,Y=v=>H-B-v/tp*(H-B-T);
+    const [st,tp]=niceAxis(Math.max(...C.map(top)),3,5),bw=(W2-L-Rm)/C.length,X=i=>L+i*bw,Y=v=>H-B-v/tp*(H-B-T);
     for(let v=0;v<=tp+st/2;v+=st){el('line',{x1:L,x2:W2-Rm,y1:Y(v),y2:Y(v),class:'grid'},svg);el('text',{x:L-8,y:Y(v)+4,'text-anchor':'end'},svg).textContent=+v.toFixed(2)}
-    C.forEach((c,i)=>{const w=Math.max(1,bw-(bw>4?1:0)),a=val(c,'st'),b=val(c,'n'),min=+c.name.split('.')[1];
+    C.forEach((c,i)=>{const w=Math.max(1,bw-(bw>4?1:0)),a=val(c,'st'),b=val(c,'n'),s=rate[per]?b:b+c.sec,min=+c.name.split('.')[1];
       if(a)el('rect',{x:X(i),y:Y(a),width:w,height:Y(0)-Y(a),fill:'var(--b1)'},svg);
       if(b>a)el('rect',{x:X(i),y:Y(b),width:w,height:Y(a)-Y(b),fill:'var(--b4)'},svg);
-      const e=val(c,'exp');if(Math.round(c.exp)>c.n)el('rect',{x:X(i)+.5,y:Y(e),width:Math.max(1,w-1),height:Y(b)-Y(e),fill:'none',stroke:'var(--fg2)','stroke-dasharray':'3 2'},svg);
+      if(s>b)el('rect',{x:X(i),y:Y(s),width:w,height:Y(b)-Y(s),fill:'var(--sec)'},svg);
+      const e=top(c);if(Math.round(c.exp)>c.n)el('rect',{x:X(i)+.5,y:Y(e),width:Math.max(1,w-1),height:Y(s)-Y(e),fill:'none',stroke:'var(--fg2)','stroke-dasharray':'3 2'},svg);
       if(c.name[0]==='4'?c.name==='4.0'||!narrow&&/^4\.7\.(0|15)$/.test(c.name):min%(C.length<40?5:narrow?20:10)===0&&!C.slice(i+1,i+5).some(x=>x.name.endsWith('.0')))el('text',{x:X(i)+bw/2,y:H-8,'text-anchor':'middle'},svg).textContent=c.name.replace(' (rc)','').replace(/^4\.7\.0$/,'4.7')});
     const turn=C===columns?first:0,tx=X(turn);if(turn){el('line',{x1:tx,x2:tx,y1:T,y2:H-B,stroke:'var(--fg2)','stroke-dasharray':'4 3'},svg);
     el('text',{x:tx-6,y:T+10,'text-anchor':'end'},svg).textContent=narrow?'old tracker':'old bug tracker';
     el('text',{x:tx+6,y:T+10},svg).textContent=narrow?'new tracker':'new bug tracker'}
     // the average, first as a wide line in the background colour so that it stands out from the columns
-    for(const halo of [true,false])C.forEach((c,i)=>{const p=C[i-1];if(!c.avg||!p||!p.avg)return;const l=el('line',{x1:X(i-1)+bw/2,x2:X(i)+bw/2,y1:Y(val(p.avg,'exp')),y2:Y(val(c.avg,'exp')),stroke:halo?'var(--bg)':'var(--fg)','stroke-width':halo?6:2,'stroke-linecap':halo?'round':'butt'},svg);if(!halo&&c.avg.open)l.setAttribute('stroke-dasharray','5 3')});
+    for(const halo of [true,false])C.forEach((c,i)=>{const p=C[i-1];if(!c.avg||!p||!p.avg)return;const l=el('line',{x1:X(i-1)+bw/2,x2:X(i)+bw/2,y1:Y(top(p.avg)),y2:Y(top(c.avg)),stroke:halo?'var(--bg)':'var(--fg)','stroke-width':halo?6:2,'stroke-linecap':halo?'round':'butt'},svg);if(!halo&&c.avg.open)l.setAttribute('stroke-dasharray','5 3')});
     const cur=el('rect',{y:H-B+2,height:5,width:Math.max(bw,4),fill:'var(--fg)',visibility:'hidden'},svg);
     const hit=el('rect',{x:L,y:T,width:W2-L-Rm,height:H-B-T,class:'hit',tabindex:0,role:'application','aria-label':'Releases. Left and right arrows move between releases, Enter lists the regressions of the selected one.'},svg);
     const mark=i=>{cur.setAttribute('x',X(i)+bw/2-Math.max(bw,4)/2);cur.setAttribute('visibility','visible')};
-    const show=(i,cx,cy)=>{at=i;const c=C[i];mark(i);showTip(`<b>CiviCRM ${c.name}</b><div class="r"><span>Regressions</span><span>${c.n}</span></div><div class="r"><span>Reached a stable release</span><span>${c.st}</span></div>${Math.round(c.exp)>c.n?`<div class="r"><span>Expected in the first year</span><span>about ${Math.round(c.exp)}</span></div>`:''}${c.prs?`<div class="r"><span>Pull requests merged</span><span>${fmt(c.prs)}</span></div><div class="r"><span>Per 100 pull requests</span><span>${(100*c.n/c.prs).toFixed(1)}</span></div>`:''}<div class="r"><span>Lines brought in</span><span>${fmt(c.intro)}</span></div><div class="r"><span>Per 1,000 lines</span><span>${c.intro>=1000?(1000*c.n/c.intro).toFixed(1):'–'}</span></div>`,cx,cy)};
+    const show=(i,cx,cy)=>{at=i;const c=C[i];mark(i);showTip(`<b>CiviCRM ${c.name}</b><div class="r"><span>Regressions</span><span>${c.n+c.sec}</span></div>${c.sec?`<div class="r"><span>From security releases</span><span>${c.sec}</span></div>`:''}<div class="r"><span>Reached a stable release</span><span>${c.reached}</span></div>${Math.round(c.exp)>c.n?`<div class="r"><span>Expected in the first year</span><span>about ${Math.round(c.all)}</span></div>`:''}${c.prs?`<div class="r"><span>Pull requests merged</span><span>${fmt(c.prs)}</span></div><div class="r"><span>Per 100 pull requests${c.sec?', without security':''}</span><span>${(100*c.n/c.prs).toFixed(1)}</span></div>`:''}<div class="r"><span>Lines brought in</span><span>${fmt(c.intro)}</span></div><div class="r"><span>Per 1,000 lines${c.sec?', without security':''}</span><span>${c.intro>=1000?(1000*c.n/c.intro).toFixed(1):'–'}</span></div>`,cx,cy)};
     const hide=()=>{const i=C.findIndex(c=>c.name===rel);i<0?cur.setAttribute('visibility','hidden'):mark(i);tip.hidden=true};
     const idx=e=>{const r=svg.getBoundingClientRect();return Math.max(0,Math.min(C.length-1,Math.floor(((e.clientX-r.left)*W2/r.width-L)/bw)))};
     hit.addEventListener('pointermove',e=>show(idx(e),e.clientX,e.clientY));
@@ -147,10 +155,19 @@ Promise.all([loadWho(),load]).then(([{R,W},G])=>{
     hide();
   }
   document.querySelectorAll('[data-per]').forEach(b=>b.onclick=()=>{per=b.dataset.per;document.querySelectorAll('[data-per]').forEach(x=>x.setAttribute('aria-pressed',x===b));
-    const late=per==='pr';$('[data-range=all]').disabled=late;$('#per-note').hidden=!late;if(late&&C===ranges.all)$('[data-range=new]').click();else draw()});
-  $('#per-note').textContent='Pull requests are counted since 5.0.';
+    const late=per==='pr';$('#leg-sec').hidden=per!=='n';$('[data-range=all]').disabled=late;$('#per-note').hidden=per==='n';$('#per-note').textContent=(late?'Pull requests are counted since 5.0. ':'')+'Regressions from security releases are left out of the columns here, because the fixes that caused them have no pull request.';if(late&&C===ranges.all)$('[data-range=new]').click();else draw()});
   document.querySelectorAll('[data-range]').forEach(b=>b.onclick=()=>{C=ranges[b.dataset.range];at=C.length-1;document.querySelectorAll('[data-range]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#old-note').hidden=C!==columns;draw()});
   $('#old-note').textContent=`Do not compare the two sides of the dashed line. In March 2018, just before 5.0, CiviCRM moved to a new bug tracker, where regressions have a label. The ${fmt(before.length)} before that were found by words such as "worked in 4.2" in the ticket, so many are missing. And up to 4.7.0 a release held many months of work, since then about one.`;
+
+  // ---- security releases
+  const SEC='security ',fromSec=[...recent.filter(r=>r.security),...quiet].sort((a,b)=>b.reported.localeCompare(a.reported)),rounds=G.security.releases.map(([name,date,tags,advisories])=>{const x=fromSec.filter(r=>r.security===name);
+    return {name,date,advisories,also:tags.split(' ').filter(t=>t!==name),n:x.length,quiet:x.filter(r=>r.quiet).length,days:x.map(r=>since(date,r.reported)).sort((a,b)=>a-b),fixed:[...new Set(x.map(r=>r.fixed.split(' ')[0]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))}});
+  const mid=a=>a.length%2?a[a.length>>1]:Math.round((a[a.length/2-1]+a[a.length/2])/2),hurt=rounds.filter(x=>x.n),worst=[...hurt].sort((a,b)=>b.n-a.n)[0],late=fromSec.map(r=>since(rounds.find(x=>x.name===r.security).date,r.reported)).sort((a,b)=>a-b);
+  $('#sec-text').textContent=`A security release brings its fixes straight to the users: they are prepared in private and skip the public review and the release candidate. ${hurt.length} of the ${rounds.length} security releases since 5.0 caused at least one known regression, ${worst.name} the most with ${worst.n}. Half of the regressions were reported within ${mid(late)} days. Select a release to list them.`;
+  $('#sec').innerHTML='<thead><tr><th scope="col">Release</th><th scope="col">Date</th><th scope="col">Advisories</th><th scope="col">Regressions</th><th scope="col">Without the label</th><th scope="col">Median days to report</th><th scope="col">Fixed in</th></tr></thead><tbody>'+
+    rounds.map(x=>`<tr><th scope="row">${x.n?`<button class="link" data-sec="${esc(x.name)}">${esc(x.name)}</button>`:esc(x.name)}${x.also.length?` <span class="a">with ${esc(x.also.join(', '))}</span>`:''}</th><td>${x.date}</td><td>${x.advisories}</td><td>${x.n}</td><td>${x.quiet||'–'}</td><td>${x.n?mid(x.days):'–'}</td><td>${x.fixed.join(', ')||'–'}</td></tr>`).join('')+'</tbody>';
+  $('#sec').onclick=e=>{const b=e.target.closest('[data-sec]');b&&go(SEC+b.dataset.sec,'')};
+  $('#sec-note').textContent=`${fmt(quiet.length)} of the ${fromSec.length} have no issue labelled as a regression and were found through the pull request that fixed them. They count only in this section, so that the other figures stay comparable. The newest releases can still get more.`;
 
   // ---- per area, with the lines alive there today
   // the parts are coarser than on the code age page: a class and its template are one part
@@ -177,17 +194,17 @@ Promise.all([loadWho(),load]).then(([{R,W},G])=>{
   // ---- list
   const PER=20,opt=(v,t)=>`<option value="${esc(v)}">${esc(t)}</option>`;
   function options(){
-    $('#f-rel').innerHTML=opt('','any release')+R.map(r=>r.name).filter(n=>all.some(r=>r.release===n)).reverse().map(n=>opt(n,n)).join('');
-    $('#f-area').innerHTML=opt('','all parts')+[...new Set(all.map(r=>r.area).filter(Boolean))].sort().map(a=>opt(a,a)).join('');
+    $('#f-rel').innerHTML=opt('','any release')+R.map(r=>r.name).filter(n=>all.some(r=>r.release===n)).reverse().map(n=>opt(n,n)).join('')+`<optgroup label="Security releases">${opt(SEC,'all security releases')}${hurt.map(x=>opt(SEC+x.name,x.name+' (security)')).join('')}</optgroup>`;
+    $('#f-area').innerHTML=opt('','all parts')+[...new Set([...all,...quiet].map(r=>r.area).filter(Boolean))].sort().map(a=>opt(a,a)).join('');
   }
   const pr=n=>{const svn=String(n).startsWith('svn:'),id=String(n).replace('svn:','');return `<a href="https://github.com/civicrm/civicrm-${svn?'svn':'core'}/${typeof n==='number'?'pull':'commit'}/${id}">${typeof n==='number'?'#'+n:id.slice(0,8)}</a>`};
   const kinds={feature:'feature',refactor:'refactoring',bugfix:'bug fix','regression-fix':'regression fix','security-fix':'security fix',removal:'removal'};
   function list(){
     const q=$('#q').value.trim().toLowerCase().replace(/^(#|crm-)/,'');
-    const hits=all.filter(r=>(!rel||r.release===rel)&&(!area||r.area===area)&&(!q||r.title.toLowerCase().includes(q)||[r.issue,r.fix,r.cause].some(x=>String(x)===q)));
+    const sec=rel.startsWith(SEC),hits=(sec?fromSec:all).filter(r=>(sec?rel===SEC||SEC+r.security===rel:!rel||r.release===rel)&&(!area||r.area===area)&&(!q||r.title.toLowerCase().includes(q)||[r.issue,r.fix,r.cause].some(x=>String(x)===q)));
     const pages=Math.max(1,Math.ceil(hits.length/PER));page=Math.min(page,pages-1);
     $('#list').innerHTML='<thead><tr><th scope="col">Reported</th><th scope="col">Regression</th><th scope="col">Cause</th><th scope="col">First in</th><th scope="col">Fix</th><th scope="col">Fixed in</th></tr></thead><tbody>'+
-      hits.slice(page*PER,page*PER+PER).map(r=>`<tr><td>${r.reported}</td><td class="t"><a href="${r.old?'https://issues.civicrm.org/jira/browse/CRM-':'https://lab.civicrm.org/dev/core/-/issues/'}${r.issue}">${esc(r.title)}</a> <span class="a">${esc(r.area)}</span></td><td class="t c">${r.cause?pr(r.cause)+` <span class="a">${kinds[r.kind]||''}${r.likely?', likely':''}</span>`:'unknown'}</td><td>${r.introduced.split(' ')[0]||'–'}</td><td>${r.fix?pr(r.fix):'–'}</td><td>${r.fixed.split(' ')[0]||'–'}</td></tr>`).join('')+(hits.length?'':'<tr><td colspan="6">No regression matches.</td></tr>')+'</tbody>';
+      hits.slice(page*PER,page*PER+PER).map(r=>`<tr><td>${r.reported}</td><td class="t"><a href="${r.quiet?'https://github.com/civicrm/civicrm-core/pull/'+r.fix:(r.old?'https://issues.civicrm.org/jira/browse/CRM-':'https://lab.civicrm.org/dev/core/-/issues/')+r.issue}">${esc(r.title)}</a> <span class="a">${esc(r.area)}${r.quiet?', no regression label':''}</span></td><td class="t c">${r.cause?pr(r.cause)+` <span class="a">${kinds[r.kind]||''}${r.likely?', likely':''}</span>`:'unknown'}</td><td>${r.introduced.split(' ')[0]||'–'}</td><td>${r.fix?pr(r.fix):'–'}</td><td>${r.fixed.split(' ')[0]||'–'}</td></tr>`).join('')+(hits.length?'':'<tr><td colspan="6">No regression matches.</td></tr>')+'</tbody>';
     $('#lpage').textContent=`${fmt(hits.length)} regression${hits.length===1?'':'s'} · page ${page+1} of ${pages}`;
     $('#newer').disabled=page===0;$('#older').disabled=page===pages-1;
   }
@@ -204,7 +221,8 @@ Promise.all([loadWho(),load]).then(([{R,W},G])=>{
     `Counted are the issues labelled "regression" on <a href="https://lab.civicrm.org/dev/core/-/issues?label_name[]=regression&state=all">lab.civicrm.org</a> up to ${long(M.last)} that have a merged fix: ${fmt(recent.length)} of ${fmt(M.issues)}. What nobody reported or labelled is missing.`,
     `The cause is the change that made the fault visible. The causes were searched for automatically in the issue, the discussions, the diffs and the history, by two independent passes and a third where they differed. In 69 cases that were known before, 68 agree. The regressions were not reproduced, and single entries can be wrong; "likely" marks the weaker ones.`,
     `A cause is no verdict on the change or its author: many weaknesses were older and only came to light with it.`,
-    `The release in the chart is the first one from master with the cause, as on the <a href="releases.html">releases page</a>. "First in" in the list can be an earlier point release the change was ported to. A regression reached a stable release when at least one contains the cause but not the fix. ${known.length-known.filter(r=>r.release).length} causes are older than 4.0, in no release yet or could not be placed.`,
+    `The release in the chart is the first one from master with the cause, as on the <a href="releases.html">releases page</a>. A cause from a security release counts for the series it was released in: 6.19 for 6.19.3. "First in" in the list can be an earlier point release the change was ported to. A regression reached a stable release when at least one contains the cause but not the fix. ${known.length-known.filter(r=>r.release).length} causes are older than 4.0, in no release yet or could not be placed.`,
+    `Security fixes are written in a private repository, so their cause is a commit and not a pull request, and they are missing in the comparison of pull requests. Only what the release tags contain is used. Releases of the same days with the same advisories count as one, and an advisory counts where it was published first. For the regressions without the label, the pull requests merged since March 2018 were searched for ones that name a security fix or a security release and then checked against the code. A fix that does not say where the fault came from is missing.`,
     `Before March 2018 the bugs were in <a href="https://issues.civicrm.org/jira/browse/CRM">another tracker</a>. From there come the fixed bugs in 4.0 or later whose text says that it worked before and whose cause was found the same way. Causes from before Git are commits in <a href="https://github.com/civicrm/civicrm-svn">the SVN archive</a>; for them only the release series is known. 3.4 and 4.0 were developed side by side and count as 4.0.`,
     `From the report to the merged fix it took ${M.fix.merged[0]} days in the median, and at most ${M.fix.merged[1]} for three quarters. Where the fault was in a stable release, the first release with the fix came ${M.fix.shipped[0]} days after the report in the median, and within ${M.fix.shipped[1]} for three quarters. Issues without a merged fix are not in these figures.`,
     `Pull requests are those merged into master between the branch of the previous release and its own. They differ in size, and many pull requests change no shipped code.`,

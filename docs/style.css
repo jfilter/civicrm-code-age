@@ -1,16 +1,16 @@
 /* Layout: one reading column; summary → age mix over time → survival → time slider over cohorts and per-area bars with file drilldown */
 :root{
   --bg:#f7f8fa; --panel:#ffffff; --fg:#17202e; --fg2:#4a5568; --muted:#6b7585; --line:#dfe3ea; --hover:#eef2f8; --focus:#2a78d6;
-  --b0:#0d366b; --b1:#184f95; --b2:#2a78d6; --b3:#5598e7; --b4:#86b6ef;
+  --b0:#0d366b; --b1:#184f95; --b2:#2a78d6; --b3:#5598e7; --b4:#86b6ef; --sec:#c2540a;
   --sans:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#15171b; --panel:#1c1f24; --fg:#e8ebf0; --fg2:#b4bcc8; --muted:#8e97a4; --line:#30353d; --hover:#252a31; --focus:#86b6ef;
-  --b0:#cde2fb; --b1:#86b6ef; --b2:#3987e5; --b3:#256abf; --b4:#184f95; color-scheme:dark}}
+  --b0:#cde2fb; --b1:#86b6ef; --b2:#3987e5; --b3:#256abf; --b4:#184f95; --sec:#e07b39; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#15171b; --panel:#1c1f24; --fg:#e8ebf0; --fg2:#b4bcc8; --muted:#8e97a4; --line:#30353d; --hover:#252a31; --focus:#86b6ef;
-  --b0:#cde2fb; --b1:#86b6ef; --b2:#3987e5; --b3:#256abf; --b4:#184f95; color-scheme:dark}
+  --b0:#cde2fb; --b1:#86b6ef; --b2:#3987e5; --b3:#256abf; --b4:#184f95; --sec:#e07b39; color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);padding:32px 16px 64px}
 main{max-width:1040px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:40px}
@@ -195,7 +195,9 @@ label.ctl select{min-width:0;max-width:100%}
 .regs .t{white-space:normal;min-width:20rem}
 .regs .c{min-width:9rem}
 .regs a{color:var(--fg);text-decoration-color:var(--muted);text-underline-offset:2px}
-.regs .a{color:var(--fg2);font-size:.76rem}
+.regs .a,#sec .a{color:var(--fg2);font-size:.76rem}
+#sec td:last-child{white-space:normal;min-width:15rem}
+#sec .link{font:inherit;color:inherit;background:none;border:0;padding:4px 0;min-width:44px;text-align:left;text-decoration:underline;cursor:pointer}
 .regs th,#cmp thead th,#h-list~.controls .ctl{color:var(--fg2)}
 .tbl:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 #cmp th:first-child{font-family:inherit}
