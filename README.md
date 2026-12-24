@@ -111,7 +111,7 @@ deletes cached steps it no longer uses, such as the step from the last first of 
 
 - **Regressions** are the issues labelled "regression" on [lab.civicrm.org](https://lab.civicrm.org/dev/core/-/issues) with a
   merged fix. The causes were searched for automatically in the issues, diffs and history by two independent passes, and a third
-  where they differed; of 69 causes known before, 68 agree. Single entries can be wrong.
+  where they differed; of 68 causes known before, 67 agree. Single entries can be wrong.
   For 4.0 to 4.7 they are fixed bugs from [issues.civicrm.org](https://issues.civicrm.org/jira/browse/CRM) whose text says that it
   worked before, so the two periods cannot be compared. Regressions from security releases are also searched for in the pull
   requests that fixed them, because many have no labelled issue. Those without one are listed only with the filter for security releases.
