@@ -23,7 +23,7 @@ Three more pages attribute the code and what broke in it:
 - **Bugs** (`bugs.html`): the regressions since 4.0 that were fixed, by the release that brought the cause and by part of
   the code, each with links to the issue, the causing change and the fix. The chart shows the last 24 releases, those since 5.0 or all,
   as numbers, per 100 pull requests or per 1,000 lines, with a moving average and an outlook for releases younger than a year.
-  A folded table below it shows the security releases that caused regressions. At the end, what was wrong with the bugs that never worked, as shares by reason and part of the code.
+  The list can be limited to regressions from security releases. At the end, what was wrong with the bugs that never worked, as shares by reason and part of the code.
 
 ## View
 
@@ -114,7 +114,7 @@ deletes cached steps it no longer uses, such as the step from the last first of 
   where they differed; of 69 causes known before, 68 agree. Single entries can be wrong.
   For 4.0 to 4.7 they are fixed bugs from [issues.civicrm.org](https://issues.civicrm.org/jira/browse/CRM) whose text says that it
   worked before, so the two periods cannot be compared. Regressions from security releases are also searched for in the pull
-  requests that fixed them, because many have no labelled issue. Those without one count only in the table of security releases.
+  requests that fixed them, because many have no labelled issue. Those without one are listed only with the filter for security releases.
   The bugs page is manual work: the maintainer updates the separate dataset behind `docs/bugs.json` by hand from time to time.
   It is not part of the daily update.
 

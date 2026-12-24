@@ -40,12 +40,6 @@
       <p id="how-avg"></p>
       <p id="how-limits"></p>
     </details>
-    <details>
-      <summary id="sec-sum">Regressions from security releases</summary>
-      <p id="sec-text"></p>
-      <div class="tbl" tabindex="0" role="region" aria-label="Security releases that caused a regression"><table id="sec"></table></div>
-      <p id="sec-note"></p>
-    </details>
   </section>
 
   <section aria-labelledby="h-list">
@@ -54,7 +48,9 @@
       <label class="ctl">Search <input type="search" id="q" placeholder="Title or number"></label>
       <label class="ctl">Cause in <select id="f-rel"></select></label>
       <label class="ctl">Code <select id="f-area"></select></label>
+      <label class="ctl"><input type="checkbox" id="f-sec"> Only from security releases</label>
     </div>
+    <p id="sec-note" hidden></p>
     <div class="tbl regs" tabindex="0" role="region" aria-label="List of regressions"><table id="list"></table></div>
     <nav class="pager" aria-label="List pages"><button class="toggle" id="newer">← Newer</button><span id="lpage" aria-live="polite"></span><button class="toggle" id="older">Older →</button></nav>
   </section>
@@ -96,7 +92,7 @@
 <script>
 const load=fetch('bugs.json').then(r=>{if(!r.ok)throw new Error(`bugs.json: ${r.status}`);return r.json()});
 Promise.all([loadWho(),load]).then(([{R,W},G])=>{
-  const M=G.meta,rowsOf=x=>x.map(r=>Object.fromEntries(G.fields.map((f,i)=>[f,r[i]]))),recent=rowsOf(G.rows),quiet=rowsOf(G.security.rows).map(r=>({...r,quiet:true})),before=rowsOf(G.tickets).map(r=>({...r,old:true}));
+  const M=G.meta,rowsOf=x=>x.map(r=>Object.fromEntries(G.fields.map((f,i)=>[f,r[i]]))),recent=rowsOf(G.rows),quiet=rowsOf(G.security.rows).map(r=>({...r,quiet:true,release:r.security.replace(/\.\d+$/,'')})),before=rowsOf(G.tickets).map(r=>({...r,old:true}));
   const all=[...recent,...before].sort((a,b)=>b.reported.localeCompare(a.reported)),known=all.filter(r=>r.cause),traced=recent.filter(r=>r.cause);
   const counted=known.filter(r=>r.releases!==null),stable=counted.filter(r=>r.releases>0);
   $('#lede').textContent=`${fmt(all.length)} regressions in CiviCRM core since 4.0 that were fixed. For ${fmt(known.length)} of them the change that caused it is known.`;
@@ -165,15 +161,9 @@ Promise.all([loadWho(),load]).then(([{R,W},G])=>{
   $('#old-note').textContent=`Do not compare the two sides of the dashed line. In March 2018, just before 5.0, CiviCRM moved to a new bug tracker, where regressions have a label. The ${fmt(before.length)} before that were found by words such as "worked in 4.2" in the ticket, so many are missing. And up to 4.7.0 a release held many months of work, since then about one.`;
 
   // ---- security releases
-  const SEC='security ',fromSec=[...recent.filter(r=>r.security),...quiet].sort((a,b)=>b.reported.localeCompare(a.reported)),rounds=G.security.releases.map(([name,date,tags,advisories])=>{const x=fromSec.filter(r=>r.security===name);
-    return {name,date,advisories,also:tags.split(' ').filter(t=>t!==name),n:x.length,days:x.map(r=>since(date,r.reported)).sort((a,b)=>a-b),fixed:[...new Set(x.map(r=>r.fixed.split(' ')[0]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))}});
-  const mid=a=>a.length%2?a[a.length>>1]:Math.round((a[a.length/2-1]+a[a.length/2])/2),hurt=rounds.filter(x=>x.n),worst=[...hurt].sort((a,b)=>b.n-a.n)[0],late=fromSec.map(r=>since(rounds.find(x=>x.name===r.security).date,r.reported)).sort((a,b)=>a-b);
-  $('#sec-sum').textContent=`Regressions from security releases: ${fromSec.length}`;
-  $('#sec-text').textContent=`A security release brings its fixes straight to the users: they are prepared in private and skip the public review and the release candidate. ${hurt.length} of the ${rounds.length} security releases since 5.0 caused at least one known regression, ${worst.name} the most with ${worst.n}. Half of the regressions were reported within ${mid(late)} days. Select a release to list them.`;
-  $('#sec').innerHTML='<thead><tr><th scope="col">Release</th><th scope="col">Date</th><th scope="col">Advisories</th><th scope="col">Regressions</th><th scope="col">Median days to report</th><th scope="col">Fixed in</th></tr></thead><tbody>'+
-    hurt.map(x=>`<tr><th scope="row"><button class="link" data-sec="${esc(x.name)}">${esc(x.name)}</button>${x.also.length?` <span class="a">with ${esc(x.also.join(', '))}</span>`:''}</th><td>${x.date}</td><td>${x.advisories}</td><td>${x.n}</td><td>${mid(x.days)}</td><td>${x.fixed.join(', ')||'–'}</td></tr>`).join('')+'</tbody>';
-  $('#sec').onclick=e=>{const b=e.target.closest('[data-sec]');b&&go(SEC+b.dataset.sec,'')};
-  $('#sec-note').textContent=`${fmt(quiet.length)} of the ${fromSec.length} have no issue labelled as a regression and were found through the pull request that fixed them. They count only here, so that the other figures stay comparable. The newest releases can still get more.`;
+  const fromSec=[...recent.filter(r=>r.security),...quiet].sort((a,b)=>b.reported.localeCompare(a.reported)),rounds=G.security.releases.map(([name,date])=>({name,date,n:fromSec.filter(r=>r.security===name).length}));
+  const late=fromSec.map(r=>since(rounds.find(x=>x.name===r.security).date,r.reported)).sort((a,b)=>a-b),worst=[...rounds].sort((a,b)=>b.n-a.n)[0];
+  $('#sec-note').textContent=`${rounds.filter(x=>x.n).length} of the ${rounds.length} security releases since 5.0 caused a known regression, ${worst.name} the most with ${worst.n}. Half of the regressions were reported within ${late[(late.length-1)>>1]} days. ${fmt(quiet.length)} of the ${fromSec.length} have no issue labelled as a regression: they are listed only with this filter and are not in the other figures.`;
 
   // ---- per area, with the lines alive there today
   // the parts are coarser than on the code age page: a class and its template are one part
@@ -202,23 +192,25 @@ Promise.all([loadWho(),load]).then(([{R,W},G])=>{
   // ---- list
   const PER=20,opt=(v,t)=>`<option value="${esc(v)}">${esc(t)}</option>`;
   function options(){
-    $('#f-rel').innerHTML=opt('','any release')+R.map(r=>r.name).filter(n=>all.some(r=>r.release===n)).reverse().map(n=>opt(n,n)).join('')+`<optgroup label="Security releases">${opt(SEC,'all security releases')}${hurt.map(x=>opt(SEC+x.name,x.name+' (security)')).join('')}</optgroup>`;
+    $('#f-rel').innerHTML=opt('','any release')+R.map(r=>r.name).filter(n=>all.some(r=>r.release===n)).reverse().map(n=>opt(n,n)).join('');
     $('#f-area').innerHTML=opt('','all parts')+[...new Set([...all,...quiet].map(r=>r.area).filter(Boolean))].sort().map(a=>opt(a,a)).join('');
   }
   const pr=n=>{const svn=String(n).startsWith('svn:'),id=String(n).replace('svn:','');return `<a href="https://github.com/civicrm/civicrm-${svn?'svn':'core'}/${typeof n==='number'?'pull':'commit'}/${id}">${typeof n==='number'?'#'+n:id.slice(0,8)}</a>`};
   const kinds={feature:'feature',refactor:'refactoring',bugfix:'bug fix','regression-fix':'regression fix','security-fix':'security fix',removal:'removal'};
   function list(){
     const q=$('#q').value.trim().toLowerCase().replace(/^(#|crm-)/,'');
-    const sec=rel.startsWith(SEC),hits=(sec?fromSec:all).filter(r=>(sec?rel===SEC||SEC+r.security===rel:!rel||r.release===rel)&&(!area||r.area===area)&&(!q||r.title.toLowerCase().includes(q)||[r.issue,r.fix,r.cause].some(x=>String(x)===q)));
+    const sec=$('#f-sec').checked,hits=(sec?fromSec:all).filter(r=>(!rel||r.release===rel)&&(!area||r.area===area)&&(!q||r.title.toLowerCase().includes(q)||[r.issue,r.fix,r.cause].some(x=>String(x)===q)));
+    $('#sec-note').hidden=!sec;
     const pages=Math.max(1,Math.ceil(hits.length/PER));page=Math.min(page,pages-1);
     $('#list').innerHTML='<thead><tr><th scope="col">Reported</th><th scope="col">Regression</th><th scope="col">Cause</th><th scope="col">First in</th><th scope="col">Fix</th><th scope="col">Fixed in</th></tr></thead><tbody>'+
       hits.slice(page*PER,page*PER+PER).map(r=>`<tr><td>${r.reported}</td><td class="t"><a href="${r.quiet?'https://github.com/civicrm/civicrm-core/pull/'+r.fix:(r.old?'https://issues.civicrm.org/jira/browse/CRM-':'https://lab.civicrm.org/dev/core/-/issues/')+r.issue}">${esc(r.title)}</a> <span class="a">${esc(r.area)}${r.quiet?', no regression label':''}</span></td><td class="t c">${r.cause?pr(r.cause)+` <span class="a">${kinds[r.kind]||''}${r.likely?', likely':''}</span>`:'unknown'}</td><td>${r.introduced.split(' ')[0]||'–'}</td><td>${r.fix?pr(r.fix):'–'}</td><td>${r.fixed.split(' ')[0]||'–'}</td></tr>`).join('')+(hits.length?'':'<tr><td colspan="6">No regression matches.</td></tr>')+'</tbody>';
     $('#lpage').textContent=`${fmt(hits.length)} regression${hits.length===1?'':'s'} · page ${page+1} of ${pages}`;
     $('#newer').disabled=page===0;$('#older').disabled=page===pages-1;
   }
-  function go(r,a){rel=r;area=a;page=0;$('#q').value='';$('#f-rel').value=r;$('#f-area').value=a;draw();list();$('#h-list').focus({preventScroll:true});$('#h-list').scrollIntoView({block:'start'})}
+  function go(r,a){rel=r;area=a;page=0;$('#q').value='';$('#f-sec').checked=false;$('#f-rel').value=r;$('#f-area').value=a;draw();list();$('#h-list').focus({preventScroll:true});$('#h-list').scrollIntoView({block:'start'})}
   $('#f-rel').onchange=e=>{rel=e.target.value;page=0;draw();list()};
   $('#f-area').onchange=e=>{area=e.target.value;page=0;list()};
+  $('#f-sec').onchange=()=>{page=0;list()};
   $('#q').oninput=()=>{page=0;list()};
   const turn=d=>{page+=d;list();const b=$(d<0?'#newer':'#older');(b.disabled?$(d<0?'#older':'#newer'):b).focus()};
   $('#newer').onclick=()=>turn(-1);$('#older').onclick=()=>turn(1);
@@ -230,7 +222,7 @@ Promise.all([loadWho(),load]).then(([{R,W},G])=>{
     `The cause is the change that made the fault visible. The causes were searched for automatically in the issue, the discussions, the diffs and the history, by two independent passes and a third where they differed. In 69 cases that were known before, 68 agree. The regressions were not reproduced, and single entries can be wrong; "likely" marks the weaker ones.`,
     `A cause is no verdict on the change or its author: many weaknesses were older and only came to light with it.`,
     `The release in the chart is the first one from master with the cause, as on the <a href="releases.html">releases page</a>. A cause from a security release counts for the series it was released in: 6.19 for 6.19.3. "First in" in the list can be an earlier point release the change was ported to. A regression reached a stable release when at least one contains the cause but not the fix. ${known.length-known.filter(r=>r.release).length} causes are older than 4.0, in no release yet or could not be placed.`,
-    `Security fixes are written in a private repository, so their cause is a commit and not a pull request, and they are missing in the comparison of pull requests. Only what the release tags contain is used. Releases of the same days with the same advisories count as one, and an advisory counts where it was published first. For the regressions without the label, the pull requests merged since March 2018 were searched for ones that name a security fix or a security release and then checked against the code. A fix that does not say where the fault came from is missing.`,
+    `Security fixes are written in a private repository, so their cause is a commit and not a pull request, and they are missing in the comparison of pull requests. Only what the release tags contain is used. Security releases of the same days with the same advisories count as one. For the regressions without the label, the pull requests merged since March 2018 were searched for ones that name a security fix or a security release and then checked against the code. A fix that does not say where the fault came from is missing.`,
     `Before March 2018 the bugs were in <a href="https://issues.civicrm.org/jira/browse/CRM">another tracker</a>. From there come the fixed bugs in 4.0 or later whose text says that it worked before and whose cause was found the same way. Causes from before Git are commits in <a href="https://github.com/civicrm/civicrm-svn">the SVN archive</a>; for them only the release series is known. 3.4 and 4.0 were developed side by side and count as 4.0.`,
     `From the report to the merged fix it took ${M.fix.merged[0]} days in the median, and at most ${M.fix.merged[1]} for three quarters. Where the fault was in a stable release, the first release with the fix came ${M.fix.shipped[0]} days after the report in the median, and within ${M.fix.shipped[1]} for three quarters. Issues without a merged fix are not in these figures.`,
     `Pull requests are those merged into master between the branch of the previous release and its own. They differ in size, and many pull requests change no shipped code.`,

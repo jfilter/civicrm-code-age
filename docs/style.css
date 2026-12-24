@@ -196,9 +196,7 @@ label.ctl select{min-width:0;max-width:100%}
 .regs .t{white-space:normal;min-width:20rem}
 .regs .c{min-width:9rem}
 .regs a{color:var(--fg);text-decoration-color:var(--muted);text-underline-offset:2px}
-.regs .a,#sec .a{color:var(--fg2);font-size:.76rem}
-#sec td:last-child{white-space:normal;min-width:15rem}
-#sec .link{font:inherit;color:inherit;background:none;border:0;padding:4px 0;min-width:44px;text-align:left;text-decoration:underline;cursor:pointer}
+.regs .a{color:var(--fg2);font-size:.76rem}
 .regs th,#cmp thead th,#h-list~.controls .ctl{color:var(--fg2)}
 .tbl:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 #cmp th:first-child{font-family:inherit}
