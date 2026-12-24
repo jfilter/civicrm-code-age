@@ -23,8 +23,7 @@ Three more pages attribute the code and what broke in it:
 - **Bugs** (`bugs.html`): the regressions since 4.0 that were fixed, by the release that brought the cause and by part of
   the code, each with links to the issue, the causing change and the fix. The chart shows the last 24 releases, those since 5.0 or all,
   as numbers, per 100 pull requests or per 1,000 lines, with a moving average and an outlook for releases younger than a year.
-  A table shows the security releases with their advisories, the regressions they caused, how fast those were reported and where
-  they were fixed. Below that, what was wrong with the bugs that never worked, as shares by reason and part of the code.
+  A folded table below it shows the security releases that caused regressions. At the end, what was wrong with the bugs that never worked, as shares by reason and part of the code.
 
 ## View
 

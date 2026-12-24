@@ -1,16 +1,16 @@
 /* Layout: one reading column; summary → age mix over time → survival → time slider over cohorts and per-area bars with file drilldown */
 :root{
   --bg:#f7f8fa; --panel:#ffffff; --fg:#17202e; --fg2:#4a5568; --muted:#6b7585; --line:#dfe3ea; --hover:#eef2f8; --focus:#2a78d6;
-  --b0:#0d366b; --b1:#184f95; --b2:#2a78d6; --b3:#5598e7; --b4:#86b6ef; --sec:#c2540a;
+  --b0:#0d366b; --b1:#184f95; --b2:#2a78d6; --b3:#5598e7; --b4:#86b6ef;
   --sans:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#15171b; --panel:#1c1f24; --fg:#e8ebf0; --fg2:#b4bcc8; --muted:#8e97a4; --line:#30353d; --hover:#252a31; --focus:#86b6ef;
-  --b0:#cde2fb; --b1:#86b6ef; --b2:#3987e5; --b3:#256abf; --b4:#184f95; --sec:#e07b39; color-scheme:dark}}
+  --b0:#cde2fb; --b1:#86b6ef; --b2:#3987e5; --b3:#256abf; --b4:#184f95; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#15171b; --panel:#1c1f24; --fg:#e8ebf0; --fg2:#b4bcc8; --muted:#8e97a4; --line:#30353d; --hover:#252a31; --focus:#86b6ef;
-  --b0:#cde2fb; --b1:#86b6ef; --b2:#3987e5; --b3:#256abf; --b4:#184f95; --sec:#e07b39; color-scheme:dark}
+  --b0:#cde2fb; --b1:#86b6ef; --b2:#3987e5; --b3:#256abf; --b4:#184f95; color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);padding:32px 16px 64px}
 main{max-width:1040px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:40px}
@@ -68,6 +68,7 @@ button:focus-visible,select:focus-visible,.col:focus-visible{outline:2px solid v
 .chart .sel{stroke:var(--fg);stroke-width:2}
 label.ctl{font-size:.8rem;color:var(--muted);display:flex;gap:6px;align-items:center}
 /* area rows */
+.row[hidden]{display:none}
 .rows{display:grid;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .row{display:grid;grid-template-columns:minmax(0,15rem) minmax(0,1fr) 5.5rem 3.5rem;gap:12px;align-items:center;padding:7px 12px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;width:100%}
 .row:first-child{border-top:0}

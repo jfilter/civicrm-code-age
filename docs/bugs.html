@@ -29,7 +29,7 @@
     <h2 id="h-rel">Regressions by the release that brought the cause</h2>
     <p>One column per release. A release that brings in more code also breaks more, so two views divide by the pull requests merged for it or the lines it brought in. <span id="young"></span> Select a column to list its regressions.</p>
     <div class="controls"><div class="chips" role="group" aria-label="Releases"><button class="chip" data-range="last" aria-pressed="false">Last 24 releases</button><button class="chip" data-range="new" aria-pressed="true">Since 5.0</button><button class="chip" data-range="all" aria-pressed="false">Since 4.0</button></div><div class="chips" role="group" aria-label="Measure"><button class="chip" data-per="n" aria-pressed="true">Number</button><button class="chip" data-per="pr" aria-pressed="false">Per 100 pull requests</button><button class="chip" data-per="lines" aria-pressed="false">Per 1,000 lines brought in</button></div></div>
-    <div class="legend"><span><i style="background:var(--b1)"></i>Reached a stable release</span><span><i style="background:var(--b4)"></i>Fixed before a stable release, or unknown</span><span id="leg-sec"><i style="background:var(--sec)"></i>From a security release</span><span><i class="exp"></i>Expected</span><span><i class="avg"></i>Average of 6 releases</span></div>
+    <div class="legend"><span><i style="background:var(--b1)"></i>Reached a stable release</span><span><i style="background:var(--b4)"></i>Fixed before a stable release, or unknown</span><span><i class="exp"></i>Expected</span><span><i class="avg"></i>Average of 6 releases</span></div>
     <div class="chart" id="rel"></div>
     <p id="per-note" hidden></p>
     <p id="old-note" hidden></p>
@@ -40,19 +40,30 @@
       <p id="how-avg"></p>
       <p id="how-limits"></p>
     </details>
+    <details>
+      <summary id="sec-sum">Regressions from security releases</summary>
+      <p id="sec-text"></p>
+      <div class="tbl" tabindex="0" role="region" aria-label="Security releases that caused a regression"><table id="sec"></table></div>
+      <p id="sec-note"></p>
+    </details>
   </section>
 
-  <section aria-labelledby="h-sec">
-    <h2 id="h-sec">Regressions from security releases</h2>
-    <p id="sec-text"></p>
-    <div class="tbl" tabindex="0" role="region" aria-label="Security releases"><table id="sec"></table></div>
-    <p id="sec-note"></p>
+  <section aria-labelledby="h-list">
+    <h2 id="h-list" tabindex="-1">All regressions</h2>
+    <div class="controls">
+      <label class="ctl">Search <input type="search" id="q" placeholder="Title or number"></label>
+      <label class="ctl">Cause in <select id="f-rel"></select></label>
+      <label class="ctl">Code <select id="f-area"></select></label>
+    </div>
+    <div class="tbl regs" tabindex="0" role="region" aria-label="List of regressions"><table id="list"></table></div>
+    <nav class="pager" aria-label="List pages"><button class="toggle" id="newer">← Newer</button><span id="lpage" aria-live="polite"></span><button class="toggle" id="older">Older →</button></nav>
   </section>
 
   <section aria-labelledby="h-area">
     <h2 id="h-area">Regressions by part of the code</h2>
     <p>Where the fixes since 4.0 were made, compared with the lines of code there today. Parts with fewer than ten regressions are left out. Select one to list its regressions.</p>
     <div id="area"></div>
+    <p><button class="toggle" id="area-all" aria-expanded="false" aria-controls="area"></button></p>
   </section>
 
   <section aria-labelledby="h-cmp">
@@ -65,19 +76,11 @@
     <h2 id="h-never">Bugs that never worked</h2>
     <p id="never-text"></p>
     <div id="why"></div>
-    <p id="part-text"></p>
-    <div id="parts"></div>
-  </section>
-
-  <section aria-labelledby="h-list">
-    <h2 id="h-list" tabindex="-1">All regressions</h2>
-    <div class="controls">
-      <label class="ctl">Search <input type="search" id="q" placeholder="Title or number"></label>
-      <label class="ctl">Cause in <select id="f-rel"></select></label>
-      <label class="ctl">Code <select id="f-area"></select></label>
-    </div>
-    <div class="tbl regs" tabindex="0" role="region" aria-label="List of regressions"><table id="list"></table></div>
-    <nav class="pager" aria-label="List pages"><button class="toggle" id="newer">← Newer</button><span id="lpage" aria-live="polite"></span><button class="toggle" id="older">Older →</button></nav>
+    <details>
+      <summary>Where they were fixed</summary>
+      <p id="part-text"></p>
+      <div class="tbl" id="parts"></div>
+    </details>
   </section>
 
   <details>
@@ -129,11 +132,10 @@ Promise.all([loadWho(),load]).then(([{R,W},G])=>{
     const svg=el('svg',{viewBox:`0 0 ${W2} ${H}`,role:'img','aria-label':'Column chart: regressions per release that brought the cause'},host);
     const [st,tp]=niceAxis(Math.max(...C.map(top)),3,5),bw=(W2-L-Rm)/C.length,X=i=>L+i*bw,Y=v=>H-B-v/tp*(H-B-T);
     for(let v=0;v<=tp+st/2;v+=st){el('line',{x1:L,x2:W2-Rm,y1:Y(v),y2:Y(v),class:'grid'},svg);el('text',{x:L-8,y:Y(v)+4,'text-anchor':'end'},svg).textContent=+v.toFixed(2)}
-    C.forEach((c,i)=>{const w=Math.max(1,bw-(bw>4?1:0)),a=val(c,'st'),b=val(c,'n'),s=rate[per]?b:b+c.sec,min=+c.name.split('.')[1];
+    C.forEach((c,i)=>{const w=Math.max(1,bw-(bw>4?1:0)),a=rate[per]?val(c,'st'):c.reached,b=rate[per]?val(c,'n'):c.n+c.sec,min=+c.name.split('.')[1];
       if(a)el('rect',{x:X(i),y:Y(a),width:w,height:Y(0)-Y(a),fill:'var(--b1)'},svg);
       if(b>a)el('rect',{x:X(i),y:Y(b),width:w,height:Y(a)-Y(b),fill:'var(--b4)'},svg);
-      if(s>b)el('rect',{x:X(i),y:Y(s),width:w,height:Y(b)-Y(s),fill:'var(--sec)'},svg);
-      const e=top(c);if(Math.round(c.exp)>c.n)el('rect',{x:X(i)+.5,y:Y(e),width:Math.max(1,w-1),height:Y(s)-Y(e),fill:'none',stroke:'var(--fg2)','stroke-dasharray':'3 2'},svg);
+      const e=top(c);if(Math.round(c.exp)>c.n)el('rect',{x:X(i)+.5,y:Y(e),width:Math.max(1,w-1),height:Y(b)-Y(e),fill:'none',stroke:'var(--fg2)','stroke-dasharray':'3 2'},svg);
       if(c.name[0]==='4'?c.name==='4.0'||!narrow&&/^4\.7\.(0|15)$/.test(c.name):min%(C.length<40?5:narrow?20:10)===0&&!C.slice(i+1,i+5).some(x=>x.name.endsWith('.0')))el('text',{x:X(i)+bw/2,y:H-8,'text-anchor':'middle'},svg).textContent=c.name.replace(' (rc)','').replace(/^4\.7\.0$/,'4.7')});
     const turn=C===columns?first:0,tx=X(turn);if(turn){el('line',{x1:tx,x2:tx,y1:T,y2:H-B,stroke:'var(--fg2)','stroke-dasharray':'4 3'},svg);
     el('text',{x:tx-6,y:T+10,'text-anchor':'end'},svg).textContent=narrow?'old tracker':'old bug tracker';
@@ -157,28 +159,31 @@ Promise.all([loadWho(),load]).then(([{R,W},G])=>{
     hide();
   }
   document.querySelectorAll('[data-per]').forEach(b=>b.onclick=()=>{per=b.dataset.per;document.querySelectorAll('[data-per]').forEach(x=>x.setAttribute('aria-pressed',x===b));
-    const late=per==='pr';$('#leg-sec').hidden=per!=='n';$('[data-range=all]').disabled=late;$('#per-note').hidden=per==='n';$('#per-note').textContent=(late?'Pull requests are counted since 5.0. ':'')+'Regressions from security releases are left out of the columns here, because the fixes that caused them have no pull request.';if(late&&C===ranges.all)$('[data-range=new]').click();else draw()});
+    const late=per==='pr';$('[data-range=all]').disabled=late;$('#per-note').hidden=per==='n';$('#per-note').textContent=(late?'Pull requests are counted since 5.0. ':'')+'Regressions from security releases are left out of the columns here, because the fixes that caused them have no pull request.';if(late&&C===ranges.all)$('[data-range=new]').click();else draw()});
   document.querySelectorAll('[data-range]').forEach(b=>b.onclick=()=>{C=ranges[b.dataset.range];at=C.length-1;document.querySelectorAll('[data-range]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#old-note').hidden=C!==columns;draw()});
   $('#old-note').textContent=`Do not compare the two sides of the dashed line. In March 2018, just before 5.0, CiviCRM moved to a new bug tracker, where regressions have a label. The ${fmt(before.length)} before that were found by words such as "worked in 4.2" in the ticket, so many are missing. And up to 4.7.0 a release held many months of work, since then about one.`;
 
   // ---- security releases
   const SEC='security ',fromSec=[...recent.filter(r=>r.security),...quiet].sort((a,b)=>b.reported.localeCompare(a.reported)),rounds=G.security.releases.map(([name,date,tags,advisories])=>{const x=fromSec.filter(r=>r.security===name);
-    return {name,date,advisories,also:tags.split(' ').filter(t=>t!==name),n:x.length,quiet:x.filter(r=>r.quiet).length,days:x.map(r=>since(date,r.reported)).sort((a,b)=>a-b),fixed:[...new Set(x.map(r=>r.fixed.split(' ')[0]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))}});
+    return {name,date,advisories,also:tags.split(' ').filter(t=>t!==name),n:x.length,days:x.map(r=>since(date,r.reported)).sort((a,b)=>a-b),fixed:[...new Set(x.map(r=>r.fixed.split(' ')[0]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))}});
   const mid=a=>a.length%2?a[a.length>>1]:Math.round((a[a.length/2-1]+a[a.length/2])/2),hurt=rounds.filter(x=>x.n),worst=[...hurt].sort((a,b)=>b.n-a.n)[0],late=fromSec.map(r=>since(rounds.find(x=>x.name===r.security).date,r.reported)).sort((a,b)=>a-b);
+  $('#sec-sum').textContent=`Regressions from security releases: ${fromSec.length}`;
   $('#sec-text').textContent=`A security release brings its fixes straight to the users: they are prepared in private and skip the public review and the release candidate. ${hurt.length} of the ${rounds.length} security releases since 5.0 caused at least one known regression, ${worst.name} the most with ${worst.n}. Half of the regressions were reported within ${mid(late)} days. Select a release to list them.`;
-  $('#sec').innerHTML='<thead><tr><th scope="col">Release</th><th scope="col">Date</th><th scope="col">Advisories</th><th scope="col">Regressions</th><th scope="col">Without the label</th><th scope="col">Median days to report</th><th scope="col">Fixed in</th></tr></thead><tbody>'+
-    rounds.map(x=>`<tr><th scope="row">${x.n?`<button class="link" data-sec="${esc(x.name)}">${esc(x.name)}</button>`:esc(x.name)}${x.also.length?` <span class="a">with ${esc(x.also.join(', '))}</span>`:''}</th><td>${x.date}</td><td>${x.advisories}</td><td>${x.n}</td><td>${x.quiet||'–'}</td><td>${x.n?mid(x.days):'–'}</td><td>${x.fixed.join(', ')||'–'}</td></tr>`).join('')+'</tbody>';
+  $('#sec').innerHTML='<thead><tr><th scope="col">Release</th><th scope="col">Date</th><th scope="col">Advisories</th><th scope="col">Regressions</th><th scope="col">Median days to report</th><th scope="col">Fixed in</th></tr></thead><tbody>'+
+    hurt.map(x=>`<tr><th scope="row"><button class="link" data-sec="${esc(x.name)}">${esc(x.name)}</button>${x.also.length?` <span class="a">with ${esc(x.also.join(', '))}</span>`:''}</th><td>${x.date}</td><td>${x.advisories}</td><td>${x.n}</td><td>${mid(x.days)}</td><td>${x.fixed.join(', ')||'–'}</td></tr>`).join('')+'</tbody>';
   $('#sec').onclick=e=>{const b=e.target.closest('[data-sec]');b&&go(SEC+b.dataset.sec,'')};
-  $('#sec-note').textContent=`${fmt(quiet.length)} of the ${fromSec.length} have no issue labelled as a regression and were found through the pull request that fixed them. They count only in this section, so that the other figures stay comparable. The newest releases can still get more.`;
+  $('#sec-note').textContent=`${fmt(quiet.length)} of the ${fromSec.length} have no issue labelled as a regression and were found through the pull request that fixed them. They count only here, so that the other figures stay comparable. The newest releases can still get more.`;
 
   // ---- per area, with the lines alive there today
   // the parts are coarser than on the code age page: a class and its template are one part
   const partOf=p=>{const s=p.split('/');return s[0]==='CRM'&&s.length>2?'CRM/'+s[1]:s[0]==='templates'&&s.length>3?'CRM/'+s[2]:s[0]==='ext'&&s.length>1?'ext/'+s[1]:s[0]==='Civi'&&s[1]==='Api4'?'Civi/Api4':s[0]};
   const lines=new Map();for(const [p,t] of W.files){if(/(^|\/)tests\//.test(p))continue;for(let i=3;i<t.length;i+=4)inc(lines,partOf(p),t[i])}
   const areas=new Map();for(const r of all)inc(areas,r.area,1);
-  const ranked=topN(areas,areas.size),shown=ranked.filter(([,n])=>n>=10),most=shown[0][1];
+  const ranked=topN(areas,areas.size),shown=ranked.filter(([,n])=>n>=10),most=shown[0][1],FIRST=10;
   $('#area').innerHTML='<div class="rows areas"><div class="row head" aria-hidden="true"><span>Code</span><span class="bar"></span><span class="n">Regressions</span><span class="n">Lines</span><span class="med">Per 1,000</span></div>'+
-    shown.map(([a,n])=>{const l=lines.get(a)||0;return `<button class="row" data-area="${esc(a)}"><span class="name">${esc(a)}</span><span class="bar" aria-hidden="true"><div style="flex:${n/most};background:var(--b2)"></div><div style="flex:${1-n/most}"></div></span><span class="n">${n}</span><span class="n">${l?fmt(l):'–'}</span><span class="med">${l>=1000?(1000*n/l).toFixed(1):'–'}</span></button>`}).join('')+'</div>';
+    shown.map(([a,n],i)=>{const l=lines.get(a)||0;return `<button class="row"${i<FIRST?'':' hidden'} data-area="${esc(a)}"><span class="name">${esc(a)}</span><span class="bar" aria-hidden="true"><div style="flex:${n/most};background:var(--b2)"></div><div style="flex:${1-n/most}"></div></span><span class="n">${n}</span><span class="n">${l?fmt(l):'–'}</span><span class="med">${l>=1000?(1000*n/l).toFixed(1):'–'}</span></button>`}).join('')+'</div>';
+  const more=open=>{[...$('#area').querySelectorAll('[data-area]')].slice(FIRST).forEach(x=>x.hidden=!open);$('#area-all').setAttribute('aria-expanded',open);$('#area-all').textContent=open?`Show the first ${FIRST} only`:`Show all ${shown.length} parts`};more(false);
+  $('#area-all').onclick=e=>more(e.target.getAttribute('aria-expanded')==='false');
   $('#area').onclick=e=>{const b=e.target.closest('[data-area]');b&&go('',b.dataset.area)};
 
   // ---- causing changes against others
