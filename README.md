@@ -59,7 +59,7 @@ not cached yet; a change to the blame, the filter or the ignore list starts a fr
 and blames everything again. Results blamed by different git versions can mix in the cache; blame changes
 rarely enough between versions that this does not move the numbers.
 
-[`.github/workflows/update.yml`](.github/workflows/update.yml) runs the analysis every Monday, commits the
+[`.github/workflows/update.yml`](.github/workflows/update.yml) runs the analysis every day, commits the
 blame results and the data files, and rebuilds the page. Start it by hand under Actions → Update data. A run
 deletes cached steps it no longer uses, such as the step from the last first of the month to an earlier tip.
 
@@ -116,7 +116,7 @@ deletes cached steps it no longer uses, such as the step from the last first of 
   For 4.0 to 4.7 they are fixed bugs from [issues.civicrm.org](https://issues.civicrm.org/jira/browse/CRM) whose text says that it
   worked before, so the two periods cannot be compared. Regressions from security releases are also searched for in the pull
   requests that fixed them, because many have no labelled issue. Those without one count only in the table of security releases. `docs/bugs.json` comes from a
-  separate dataset and is not part of the weekly update.
+  separate dataset and is not part of the daily update.
 
 ## Excluded bundled code
 
@@ -149,7 +149,7 @@ the largest January 1st snapshot; for comparison, CiviCRM's own code had 280,675
 | Path | Purpose |
 |---|---|
 | `analyze.py` | Fetch, graft SVN history, blame each month in parallel, follow lines from snapshot to snapshot, write the data files |
-| `.github/workflows/update.yml` | Weekly run that commits the cache and the data files and rebuilds the page |
+| `.github/workflows/update.yml` | Daily run that commits the cache and the data files and rebuilds the page |
 | `ignore-revs.txt` | Mechanical commits skipped by blame, each with date and subject |
 | `mailmap` | Author identities joined by hand, in git's mailmap format |
 | `docs/index.html`, `releases.html`, `people.html`, `bugs.html` | The pages; no build step, no dependencies besides Google Fonts |
